@@ -4,19 +4,36 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -35,6 +52,8 @@ import com.example.rowex.ui.history.HistoryScreen
 import com.example.rowex.ui.history.HistoryViewModel
 import com.example.rowex.ui.home.HomeScreen
 import com.example.rowex.ui.home.HomeViewModel
+import com.example.rowex.ui.onboarding.OnboardingScreen
+import com.example.rowex.ui.onboarding.OnboardingViewModel
 import com.example.rowex.ui.plans.WorkoutPlansScreen
 import com.example.rowex.ui.plans.WorkoutPlansViewModel
 import com.example.rowex.ui.profile.ProfileScreen
@@ -47,6 +66,9 @@ fun RowexNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val profileViewModel: ProfileViewModel = hiltViewModel()
+    val profileState by profileViewModel.uiState.collectAsState()
+
     val items = listOf(
         BottomNavItem.Home,
         BottomNavItem.Workouts,
@@ -57,9 +79,9 @@ fun RowexNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
-    val showBottomBar = currentRoute in items.map { it.route } ||
+    val showBottomBar = (currentRoute in items.map { it.route } ||
         currentRoute == Screen.History.route ||
-        currentRoute == Screen.Progress.route
+        currentRoute == Screen.Progress.route) && currentRoute != Screen.Onboarding.route
 
     fun switchTab(route: String) {
         if (currentRoute != route) {
@@ -79,60 +101,90 @@ fun RowexNavHost(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                Column {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFF000000),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
                     ) {
-                        items.forEach { item ->
-                            val selected = currentDestination?.hierarchy?.any {
-                                it.route == item.route
-                            } == true
-                            NavigationBarItem(
-                                icon = {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = Color(0xFF2C2C2E)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items.forEach { item ->
+                                val selected = currentDestination?.hierarchy?.any {
+                                    it.route == item.route
+                                } == true
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable { switchTab(item.route) }
+                                ) {
                                     Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title
+                                        painter = painterResource(id = item.iconResId),
+                                        contentDescription = item.title,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
                                     )
-                                },
-                                label = {
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = item.title,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 11.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1
+                                        color = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
                                     )
-                                },
-                                selected = selected,
-                                onClick = { switchTab(item.route) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     ) { innerPadding ->
+        val startDest = if (!profileState.userProfile.isOnboardingCompleted) {
+            Screen.Onboarding.route
+        } else {
+            Screen.Workouts.route
+        }
+
         NavHost(
             navController = navController,
-            startDestination = Screen.Workouts.route,
+            startDestination = startDest,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { fadeIn(animationSpec = tween(220)) },
             exitTransition = { fadeOut(animationSpec = tween(180)) },
             popEnterTransition = { fadeIn(animationSpec = tween(220)) },
             popExitTransition = { fadeOut(animationSpec = tween(180)) }
         ) {
+            composable(Screen.Onboarding.route) {
+                val onboardingViewModel: OnboardingViewModel = hiltViewModel()
+                OnboardingScreen(
+                    viewModel = onboardingViewModel,
+                    onOnboardingComplete = {
+                        navController.navigate(Screen.Workouts.route) {
+                            popUpTo(Screen.Onboarding.route) {
+                                inclusive = true
+                            }
+                        }
+                    }
+                )
+            }
+
             composable(Screen.Home.route) {
                 val viewModel: HomeViewModel = hiltViewModel()
                 HomeScreen(
@@ -182,9 +234,8 @@ fun RowexNavHost(
             }
 
             composable(Screen.Profile.route) {
-                val viewModel: ProfileViewModel = hiltViewModel()
                 ProfileScreen(
-                    viewModel = viewModel,
+                    viewModel = profileViewModel,
                     onStartWorkout = {
                         navController.navigate(Screen.ActiveWorkout.createRoute())
                     },

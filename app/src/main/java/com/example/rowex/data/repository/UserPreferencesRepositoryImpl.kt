@@ -1,0 +1,118 @@
+package com.example.rowex.data.repository
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.rowex.domain.model.UserProfile
+import com.example.rowex.domain.repository.UserPreferencesRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
+
+@Singleton
+class UserPreferencesRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context
+) : UserPreferencesRepository {
+
+    private object PreferencesKeys {
+        val IS_ONBOARDING_COMPLETED = booleanPreferencesKey("is_onboarding_completed")
+        val NAME = stringPreferencesKey("name")
+        val USERNAME = stringPreferencesKey("username")
+        val BIO = stringPreferencesKey("bio")
+        val LINK = stringPreferencesKey("link")
+        val TOP_GOAL = stringPreferencesKey("top_goal")
+        val GENDER = stringPreferencesKey("gender")
+        val BIRTHDAY_DAY = intPreferencesKey("birthday_day")
+        val BIRTHDAY_MONTH = stringPreferencesKey("birthday_month")
+        val BIRTHDAY_YEAR = intPreferencesKey("birthday_year")
+        val HEIGHT_VALUE = doublePreferencesKey("height_value")
+        val HEIGHT_UNIT = stringPreferencesKey("height_unit")
+        val WEIGHT_VALUE = doublePreferencesKey("weight_value")
+        val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        val DISTANCE_UNIT = stringPreferencesKey("distance_unit")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val REST_TIMER_NOTIF = booleanPreferencesKey("rest_timer_notif")
+        val WORKOUT_NOTIF = booleanPreferencesKey("workout_notif")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+    }
+
+    override val userProfile: Flow<UserProfile> = context.dataStore.data
+        .map { prefs ->
+            val name = prefs[PreferencesKeys.NAME] ?: ""
+            val rawUsername = prefs[PreferencesKeys.USERNAME] ?: ""
+            val username = when {
+                rawUsername.isNotBlank() -> rawUsername
+                name.isNotBlank() -> name.lowercase().replace(" ", "") + "0012"
+                else -> "danny0012"
+            }
+            UserProfile(
+                isOnboardingCompleted = prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] ?: false,
+                name = name,
+                username = username,
+                bio = prefs[PreferencesKeys.BIO] ?: "",
+                link = prefs[PreferencesKeys.LINK] ?: "",
+                topGoal = prefs[PreferencesKeys.TOP_GOAL] ?: "Build Muscle",
+                gender = prefs[PreferencesKeys.GENDER] ?: "Male",
+                birthdayDay = prefs[PreferencesKeys.BIRTHDAY_DAY] ?: 4,
+                birthdayMonth = prefs[PreferencesKeys.BIRTHDAY_MONTH] ?: "Dec",
+                birthdayYear = prefs[PreferencesKeys.BIRTHDAY_YEAR] ?: 2008,
+                heightValue = prefs[PreferencesKeys.HEIGHT_VALUE] ?: 192.0,
+                heightUnit = prefs[PreferencesKeys.HEIGHT_UNIT] ?: "cm",
+                weightValue = prefs[PreferencesKeys.WEIGHT_VALUE] ?: 75.0,
+                weightUnit = prefs[PreferencesKeys.WEIGHT_UNIT] ?: "kg",
+                distanceUnit = prefs[PreferencesKeys.DISTANCE_UNIT] ?: "kilometers",
+                notificationsEnabled = prefs[PreferencesKeys.NOTIFICATIONS_ENABLED] ?: true,
+                restTimerNotification = prefs[PreferencesKeys.REST_TIMER_NOTIF] ?: true,
+                workoutNotification = prefs[PreferencesKeys.WORKOUT_NOTIF] ?: true,
+                themeMode = prefs[PreferencesKeys.THEME_MODE] ?: "Dark"
+            )
+        }
+
+    override suspend fun saveUserProfile(profile: UserProfile) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = profile.isOnboardingCompleted
+            prefs[PreferencesKeys.NAME] = profile.name
+            prefs[PreferencesKeys.USERNAME] = if (profile.username.isNotBlank()) profile.username else profile.name.lowercase().replace(" ", "") + "0012"
+            prefs[PreferencesKeys.BIO] = profile.bio
+            prefs[PreferencesKeys.LINK] = profile.link
+            prefs[PreferencesKeys.TOP_GOAL] = profile.topGoal
+            prefs[PreferencesKeys.GENDER] = profile.gender
+            prefs[PreferencesKeys.BIRTHDAY_DAY] = profile.birthdayDay
+            prefs[PreferencesKeys.BIRTHDAY_MONTH] = profile.birthdayMonth
+            prefs[PreferencesKeys.BIRTHDAY_YEAR] = profile.birthdayYear
+            prefs[PreferencesKeys.HEIGHT_VALUE] = profile.heightValue
+            prefs[PreferencesKeys.HEIGHT_UNIT] = profile.heightUnit
+            prefs[PreferencesKeys.WEIGHT_VALUE] = profile.weightValue
+            prefs[PreferencesKeys.WEIGHT_UNIT] = profile.weightUnit
+            prefs[PreferencesKeys.DISTANCE_UNIT] = profile.distanceUnit
+            prefs[PreferencesKeys.NOTIFICATIONS_ENABLED] = profile.notificationsEnabled
+            prefs[PreferencesKeys.REST_TIMER_NOTIF] = profile.restTimerNotification
+            prefs[PreferencesKeys.WORKOUT_NOTIF] = profile.workoutNotification
+            prefs[PreferencesKeys.THEME_MODE] = profile.themeMode
+        }
+    }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    override suspend fun updateName(name: String) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.NAME] = name
+            val username = name.lowercase().replace(" ", "") + "0012"
+            prefs[PreferencesKeys.USERNAME] = username
+        }
+    }
+}

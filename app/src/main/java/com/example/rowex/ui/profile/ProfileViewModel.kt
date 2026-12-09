@@ -3,30 +3,40 @@ package com.example.rowex.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rowex.data.local.entity.BodyMetricEntity
+import com.example.rowex.domain.model.UserProfile
+import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.domain.repository.BodyMetricRepository
+import com.example.rowex.domain.repository.UserPreferencesRepository
 import com.example.rowex.domain.repository.WorkoutSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ProfileUiState(
+    val userProfile: UserProfile = UserProfile(),
     val metrics: List<BodyMetricEntity> = emptyList(),
-    val sessions: List<com.example.rowex.domain.model.WorkoutSession> = emptyList(),
+    val sessions: List<WorkoutSession> = emptyList(),
     val isLoading: Boolean = false
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val bodyMetricRepository: BodyMetricRepository,
-    sessionRepository: WorkoutSessionRepository
+    private val sessionRepository: WorkoutSessionRepository,
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<ProfileUiState> = combine(
+        userPreferencesRepository.userProfile,
         bodyMetricRepository.getAllMetrics(),
         sessionRepository.getAllSessions()
-    ) { metrics, sessions ->
+    ) { profile, metrics, sessions ->
         ProfileUiState(
+            userProfile = profile,
             metrics = metrics,
             sessions = sessions.filter { it.status.name == "COMPLETED" },
             isLoading = false
@@ -47,6 +57,18 @@ class ProfileViewModel @Inject constructor(
     fun deleteMetric(id: String) {
         viewModelScope.launch {
             bodyMetricRepository.deleteMetric(id)
+        }
+    }
+
+    fun updateName(name: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateName(name)
+        }
+    }
+
+    fun saveUserProfile(profile: UserProfile) {
+        viewModelScope.launch {
+            userPreferencesRepository.saveUserProfile(profile)
         }
     }
 }
