@@ -1,13 +1,14 @@
 package com.example.rowex.ui.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import com.example.rowex.R
 
-sealed class BottomNavItem(val route: String, val title: String, val icon: ImageVector) {
-    object Home : BottomNavItem(Screen.Home.route, "Home", Icons.Default.Home)
-    object Workouts : BottomNavItem(Screen.Workouts.route, "Workout", Icons.Default.FitnessCenter)
-    object Profile : BottomNavItem(Screen.Profile.route, "Profile", Icons.Default.Person)
+sealed class BottomNavItem(
+    val route: String,
+    val title: String,
+    @DrawableRes val iconResId: Int
+) {
+    object Home : BottomNavItem(Screen.Home.route, "Home", R.drawable.ic_nav_home)
+    object Workouts : BottomNavItem(Screen.Workouts.route, "Workout", R.drawable.ic_nav_workout)
+    object Profile : BottomNavItem(Screen.Profile.route, "Profile", R.drawable.ic_nav_profile)
 }

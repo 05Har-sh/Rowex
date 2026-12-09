@@ -1,6 +1,7 @@
 package com.example.rowex.ui.navigation
 
 sealed class Screen(val route: String) {
+    object Onboarding : Screen("onboarding")
     object Home : Screen("home")
     object Workouts : Screen("workouts")
     object History : Screen("history")
