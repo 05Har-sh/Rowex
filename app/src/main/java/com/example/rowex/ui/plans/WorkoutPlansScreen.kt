@@ -8,12 +8,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +29,7 @@ import com.example.rowex.ui.theme.RowexThemeTokens
 @Composable
 fun WorkoutPlansScreen(
     viewModel: WorkoutPlansViewModel,
+    onStartEmptyWorkout: () -> Unit,
     onCreateNewPlan: () -> Unit,
     onStartWorkoutFromPlan: (String) -> Unit
 ) {
@@ -44,72 +48,93 @@ fun WorkoutPlansScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Workout Routines",
+                            text = "Workout",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        if (state.plans.isNotEmpty()) {
-                            Text(
-                                text = "${state.plans.size} saved ${if (state.plans.size == 1) "routine" else "routines"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    }
+                },
+                actions = {
+                    Surface(
+                        color = Color(0xFFFFD60A),
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.padding(end = 16.dp)
+                    ) {
+                        Text(
+                            text = "PRO",
+                            color = Color(0xFF222000),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onCreateNewPlan()
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Exercise Library") }
-            )
         }
     ) { padding ->
-        when {
-            state.isLoading -> {
-                RowexLoadingState(
-                    modifier = Modifier.padding(padding),
-                    message = "Loading routines…"
-                )
-            }
-
-            state.plans.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    RowexEmptyState(
-                        icon = Icons.Default.FitnessCenter,
-                        title = "No workout plans yet",
-                        subtitle = "Explore the exercise library to prepare movements for your training split.",
-                        actionLabel = "Browse Exercises",
-                        onActionClick = onCreateNewPlan
-                    )
+        if (state.isLoading) {
+            RowexLoadingState(
+                modifier = Modifier.padding(padding),
+                message = "Loading routines…"
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(
+                    start = spacing.lg,
+                    end = spacing.lg,
+                    top = spacing.sm,
+                    bottom = spacing.xl
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.lg)
+            ) {
+                item {
+                    Surface(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            onStartEmptyWorkout()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
+                            Text("Start Empty Workout", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
-            }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentPadding = PaddingValues(
-                        start = spacing.lg,
-                        end = spacing.lg,
-                        top = spacing.sm,
-                        bottom = 96.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md)
-                ) {
+                item { RowexSectionHeader(title = "Routines") }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        RoutineActionCard(
+                            title = "New Routine",
+                            icon = Icons.Default.Description,
+                            onClick = onCreateNewPlan,
+                            modifier = Modifier.weight(1f)
+                        )
+                        RoutineActionCard(
+                            title = "Explore Routines",
+                            icon = Icons.Default.Search,
+                            onClick = onCreateNewPlan,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (state.plans.isNotEmpty()) {
+                    item {
+                        RowexSectionHeader(
+                            title = "Your Routines",
+                            subtitle = "${state.plans.size} saved"
+                        )
+                    }
                     items(state.plans, key = { it.id }) { plan ->
                         WorkoutPlanCard(
                             plan = plan,
@@ -143,6 +168,29 @@ fun WorkoutPlansScreen(
             },
             onDismiss = { planToDelete = null }
         )
+    }
+}
+
+@Composable
+private fun RoutineActionCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(112.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 

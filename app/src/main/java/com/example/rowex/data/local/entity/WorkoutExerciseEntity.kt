@@ -25,5 +25,6 @@ data class WorkoutExerciseEntity(
     val exerciseNameSnapshot: String,
     val primaryMuscleGroup: String,
     val trackingType: String,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val notes: String = ""
 )

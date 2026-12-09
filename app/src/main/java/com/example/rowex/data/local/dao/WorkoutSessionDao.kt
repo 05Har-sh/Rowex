@@ -24,6 +24,9 @@ interface WorkoutSessionDao {
     @Query("SELECT * FROM workout_exercises WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
     suspend fun getExercisesForSession(sessionId: String): List<WorkoutExerciseEntity>
 
+    @Query("SELECT * FROM workout_exercises WHERE id = :exerciseId")
+    suspend fun getExerciseById(exerciseId: String): WorkoutExerciseEntity?
+
     @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :workoutExerciseId ORDER BY setNumber ASC")
     suspend fun getSetsForExercise(workoutExerciseId: String): List<WorkoutSetEntity>
 
@@ -36,8 +39,14 @@ interface WorkoutSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSet(set: WorkoutSetEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSets(sets: List<WorkoutSetEntity>)
+
     @Update
     suspend fun updateSet(set: WorkoutSetEntity)
+
+    @Update
+    suspend fun updateExercise(exercise: WorkoutExerciseEntity)
 
     @Update
     suspend fun updateSession(session: WorkoutSessionEntity)

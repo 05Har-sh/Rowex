@@ -83,32 +83,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 } ?: emptyList()
             } else {
                 sessionName = "Empty Workout"
-                val allEx = exerciseRepository.getAllExercises().firstOrNull() ?: emptyList()
-                val defaultEx = allEx.firstOrNull()
-                exercises = if (defaultEx != null) {
-                    listOf(
-                        WorkoutExercise(
-                            id = UUID.randomUUID().toString(),
-                            sessionId = "",
-                            exerciseId = defaultEx.id,
-                            exerciseName = defaultEx.name,
-                            primaryMuscleGroup = defaultEx.primaryMuscleGroup,
-                            trackingType = defaultEx.trackingType,
-                            orderIndex = 0,
-                            sets = listOf(
-                                WorkoutSet(
-                                    id = UUID.randomUUID().toString(),
-                                    workoutExerciseId = "",
-                                    setNumber = 1,
-                                    weightKg = null,
-                                    reps = null,
-                                    setType = SetType.WORKING,
-                                    isCompleted = false
-                                )
-                            )
-                        )
-                    )
-                } else emptyList()
+                exercises = emptyList()
             }
 
             val newId = sessionRepository.startSession(sessionName, templateId, exercises)
@@ -126,10 +101,52 @@ class ActiveWorkoutViewModel @Inject constructor(
                 completedAtMs = if (!set.isCompleted) System.currentTimeMillis() else null
             )
             sessionRepository.updateSet(updated)
-            _uiState.value.session?.id?.let { id ->
-                val refreshed = sessionRepository.getSessionById(id)
-                _uiState.value = _uiState.value.copy(session = refreshed)
-            }
+            refreshSession()
+        }
+    }
+
+    fun addExercises(exerciseIds: List<String>) {
+        viewModelScope.launch {
+            val sessionId = _uiState.value.session?.id ?: return@launch
+            val exercises = exerciseRepository.getAllExercises().firstOrNull().orEmpty()
+                .filter { it.id in exerciseIds }
+            sessionRepository.addExercises(sessionId, exercises)
+            refreshSession()
+        }
+    }
+
+    fun addSet(exercise: WorkoutExercise) {
+        viewModelScope.launch {
+            val previousSet = exercise.sets.lastOrNull()
+            sessionRepository.addSet(
+                exercise.id,
+                WorkoutSet(
+                    id = UUID.randomUUID().toString(),
+                    workoutExerciseId = exercise.id,
+                    setNumber = (exercise.sets.maxOfOrNull { it.setNumber } ?: 0) + 1,
+                    weightKg = previousSet?.weightKg,
+                    reps = previousSet?.reps,
+                    setType = SetType.WORKING
+                )
+            )
+            refreshSession()
+        }
+    }
+
+    fun updateExerciseNotes(exerciseId: String, notes: String) {
+        viewModelScope.launch {
+            sessionRepository.updateExerciseNotes(exerciseId, notes)
+            refreshSession()
+        }
+    }
+
+    fun saveWorkout(name: String, notes: String) {
+        viewModelScope.launch {
+            val sessionId = _uiState.value.session?.id ?: return@launch
+            sessionRepository.updateSessionDetails(sessionId, name.trim(), notes.trim())
+            sessionRepository.updateSessionStatus(sessionId, SessionStatus.COMPLETED)
+            refreshSession()
+            _uiState.value = _uiState.value.copy(isFinished = true)
         }
     }
 
@@ -139,6 +156,23 @@ class ActiveWorkoutViewModel @Inject constructor(
                 sessionRepository.updateSessionStatus(id, SessionStatus.COMPLETED)
                 _uiState.value = _uiState.value.copy(isFinished = true)
             }
+        }
+    }
+
+    fun discardWorkout() {
+        viewModelScope.launch {
+            _uiState.value.session?.id?.let { id ->
+                sessionRepository.deleteSession(id)
+                _uiState.value = _uiState.value.copy(session = null, isFinished = true)
+            }
+        }
+    }
+
+    private suspend fun refreshSession() {
+        _uiState.value.session?.id?.let { id ->
+            _uiState.value = _uiState.value.copy(
+                session = sessionRepository.getSessionById(id)
+            )
         }
     }
 }

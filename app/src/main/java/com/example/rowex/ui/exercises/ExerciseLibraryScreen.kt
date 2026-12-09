@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -33,7 +34,9 @@ import com.example.rowex.ui.theme.RowexThemeTokens
 @Composable
 fun ExerciseLibraryScreen(
     viewModel: ExerciseLibraryViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    selectionMode: Boolean = false,
+    onExercisesSelected: (List<String>) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
@@ -42,6 +45,11 @@ fun ExerciseLibraryScreen(
 
     var favoritesOnly by remember { mutableStateOf(false) }
     var selectedExercise by remember { mutableStateOf<Exercise?>(null) }
+    val selectedIds = remember { mutableStateListOf<String>() }
+
+    fun finishSelection() {
+        onExercisesSelected(selectedIds.toList())
+    }
 
     val displayedExercises = remember(state.exercises, favoritesOnly) {
         if (favoritesOnly) state.exercises.filter { it.isFavorite } else state.exercises
@@ -65,7 +73,7 @@ fun ExerciseLibraryScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Exercise Library",
+                            text = if (selectionMode) "Add Exercise" else "Exercise Library",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -75,16 +83,26 @@ fun ExerciseLibraryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                },
+                actions = {
+                    if (selectionMode) {
+                        TextButton(onClick = ::finishSelection) {
+                            Text("Create", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                .padding(padding)
         ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::onSearchQueryChanged,
@@ -170,14 +188,23 @@ fun ExerciseLibraryScreen(
                         contentPadding = PaddingValues(
                             start = spacing.lg,
                             end = spacing.lg,
-                            bottom = spacing.xl
+                            bottom = if (selectionMode) 88.dp else spacing.xl
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(displayedExercises, key = { it.id }) { exercise ->
                             ExerciseCard(
                                 exercise = exercise,
-                                onClick = { selectedExercise = exercise },
+                                selected = exercise.id in selectedIds,
+                                selectionMode = selectionMode,
+                                onClick = {
+                                    if (selectionMode) {
+                                        if (exercise.id in selectedIds) selectedIds.remove(exercise.id)
+                                        else selectedIds.add(exercise.id)
+                                    } else {
+                                        selectedExercise = exercise
+                                    }
+                                },
                                 onToggleFavorite = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                     viewModel.toggleFavorite(exercise.id, exercise.isFavorite)
@@ -187,10 +214,24 @@ fun ExerciseLibraryScreen(
                     }
                 }
             }
+            }
+
+            if (selectionMode && selectedIds.isNotEmpty()) {
+                Button(
+                    onClick = ::finishSelection,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = spacing.md)
+                        .heightIn(min = 54.dp)
+                ) {
+                    Text("Add ${selectedIds.size} ${if (selectedIds.size == 1) "exercise" else "exercises"}")
+                }
+            }
         }
     }
 
-    selectedExercise?.let { exercise ->
+    selectedExercise?.takeUnless { selectionMode }?.let { exercise ->
         val latest = state.exercises.find { it.id == exercise.id } ?: exercise
         ModalBottomSheet(
             onDismissRequest = { selectedExercise = null },
@@ -210,6 +251,8 @@ fun ExerciseLibraryScreen(
 @Composable
 private fun ExerciseCard(
     exercise: Exercise,
+    selected: Boolean,
+    selectionMode: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
@@ -222,7 +265,14 @@ private fun ExerciseCard(
         label = "favScale"
     )
 
-    RowexCard(onClick = onClick) {
+    RowexCard(
+        onClick = onClick,
+        containerColor = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)
+        } else {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+        }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -261,20 +311,34 @@ private fun ExerciseCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier
-                    .size(48.dp)
-                    .graphicsLayer {
-                        scaleX = favScale
-                        scaleY = favScale
-                    }
-            ) {
+            if (selectionMode) {
                 Icon(
-                    imageVector = if (exercise.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = if (exercise.isFavorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (exercise.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    imageVector = Icons.Default.Check,
+                    contentDescription = if (selected) "Selected" else "Not selected",
+                    modifier = Modifier
+                        .size(30.dp)
+                        .graphicsLayer {
+                            scaleX = if (selected) favScale else 1f
+                            scaleY = if (selected) favScale else 1f
+                        },
+                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else {
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .graphicsLayer {
+                            scaleX = favScale
+                            scaleY = favScale
+                        }
+                ) {
+                    Icon(
+                        imageVector = if (exercise.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (exercise.isFavorite) "Remove from favorites" else "Add to favorites",
+                        tint = if (exercise.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

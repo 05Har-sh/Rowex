@@ -49,36 +49,52 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         sessionDao.insertSession(sessionEntity)
 
         exercises.forEachIndexed { exIndex, exercise ->
-            val workoutExId = UUID.randomUUID().toString()
-            val exEntity = WorkoutExerciseEntity(
-                id = workoutExId,
-                sessionId = sessionId,
-                exerciseId = exercise.exerciseId,
-                exerciseNameSnapshot = exercise.exerciseName,
-                primaryMuscleGroup = exercise.primaryMuscleGroup.name,
-                trackingType = exercise.trackingType.name,
-                orderIndex = exIndex
-            )
-            sessionDao.insertExercise(exEntity)
-
-            exercise.sets.forEach { set ->
-                val setEntity = WorkoutSetEntity(
-                    id = set.id,
-                    workoutExerciseId = workoutExId,
-                    setNumber = set.setNumber,
-                    weightKg = set.weightKg,
-                    reps = set.reps,
-                    durationSeconds = set.durationSeconds,
-                    distanceMeters = set.distanceMeters,
-                    setType = set.setType.name,
-                    isCompleted = set.isCompleted,
-                    completedAtMs = set.completedAtMs,
-                    notes = set.notes
-                )
-                sessionDao.insertSet(setEntity)
-            }
+            insertWorkoutExercise(sessionId, exercise, exIndex)
         }
         return sessionId
+    }
+
+    override suspend fun addExercises(sessionId: String, exercises: List<Exercise>) {
+        val existing = sessionDao.getExercisesForSession(sessionId)
+        exercises.distinctBy { it.id }
+            .filterNot { exercise -> existing.any { it.exerciseId == exercise.id } }
+            .forEachIndexed { index, exercise ->
+                val workoutExercise = WorkoutExercise(
+                    id = UUID.randomUUID().toString(),
+                    sessionId = sessionId,
+                    exerciseId = exercise.id,
+                    exerciseName = exercise.name,
+                    primaryMuscleGroup = exercise.primaryMuscleGroup,
+                    trackingType = exercise.trackingType,
+                    orderIndex = existing.size + index,
+                    sets = listOf(
+                        WorkoutSet(
+                            id = UUID.randomUUID().toString(),
+                            workoutExerciseId = "",
+                            setNumber = 1
+                        )
+                    )
+                )
+                insertWorkoutExercise(sessionId, workoutExercise, existing.size + index)
+            }
+    }
+
+    override suspend fun addSet(exerciseId: String, set: WorkoutSet) {
+        sessionDao.insertSet(
+            WorkoutSetEntity(
+                id = set.id,
+                workoutExerciseId = exerciseId,
+                setNumber = set.setNumber,
+                weightKg = set.weightKg,
+                reps = set.reps,
+                durationSeconds = set.durationSeconds,
+                distanceMeters = set.distanceMeters,
+                setType = set.setType.name,
+                isCompleted = set.isCompleted,
+                completedAtMs = set.completedAtMs,
+                notes = set.notes
+            )
+        )
     }
 
     override suspend fun updateSet(set: WorkoutSet) {
@@ -107,6 +123,16 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         sessionDao.updateSession(updated)
     }
 
+    override suspend fun updateExerciseNotes(exerciseId: String, notes: String) {
+        val exercise = sessionDao.getExerciseById(exerciseId) ?: return
+        sessionDao.updateExercise(exercise.copy(notes = notes))
+    }
+
+    override suspend fun updateSessionDetails(sessionId: String, name: String, notes: String) {
+        val session = sessionDao.getSessionById(sessionId) ?: return
+        sessionDao.updateSession(session.copy(name = name, notes = notes))
+    }
+
     override suspend fun deleteSession(sessionId: String) {
         sessionDao.deleteSession(sessionId)
     }
@@ -123,6 +149,7 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
                 primaryMuscleGroup = try { MuscleGroup.valueOf(exEntity.primaryMuscleGroup) } catch (e: Exception) { MuscleGroup.CHEST },
                 trackingType = try { TrackingType.valueOf(exEntity.trackingType) } catch (e: Exception) { TrackingType.WEIGHT_REPS },
                 orderIndex = exEntity.orderIndex,
+                notes = exEntity.notes,
                 sets = setEntities.map { setEntity ->
                     WorkoutSet(
                         id = setEntity.id,
@@ -153,5 +180,41 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
             exercises = workoutExercises,
             notes = sessionEntity.notes
         )
+    }
+
+    private suspend fun insertWorkoutExercise(
+        sessionId: String,
+        exercise: WorkoutExercise,
+        orderIndex: Int
+    ) {
+        val workoutExerciseId = UUID.randomUUID().toString()
+        sessionDao.insertExercise(
+            WorkoutExerciseEntity(
+                id = workoutExerciseId,
+                sessionId = sessionId,
+                exerciseId = exercise.exerciseId,
+                exerciseNameSnapshot = exercise.exerciseName,
+                primaryMuscleGroup = exercise.primaryMuscleGroup.name,
+                trackingType = exercise.trackingType.name,
+                orderIndex = orderIndex,
+                notes = exercise.notes
+            )
+        )
+        val sets = exercise.sets.map { set ->
+            WorkoutSetEntity(
+                id = set.id,
+                workoutExerciseId = workoutExerciseId,
+                setNumber = set.setNumber,
+                weightKg = set.weightKg,
+                reps = set.reps,
+                durationSeconds = set.durationSeconds,
+                distanceMeters = set.distanceMeters,
+                setType = set.setType.name,
+                isCompleted = set.isCompleted,
+                completedAtMs = set.completedAtMs,
+                notes = set.notes
+            )
+        }
+        sessionDao.insertSets(sets)
     }
 }

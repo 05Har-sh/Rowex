@@ -4,18 +4,27 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +41,11 @@ import java.util.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
-    viewModel: ProfileViewModel
+    viewModel: ProfileViewModel,
+    onStartWorkout: () -> Unit,
+    onViewStatistics: () -> Unit,
+    onViewExercises: () -> Unit,
+    onViewHistory: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
@@ -43,6 +56,8 @@ fun ProfileScreen(
     var weightInput by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
     var metricToDelete by remember { mutableStateOf<BodyMetricEntity?>(null) }
+    var selectedChart by remember { mutableStateOf("Duration") }
+    var dashboardInfo by remember { mutableStateOf<String?>(null) }
 
     val latestMetric = state.metrics.firstOrNull()
     val previousMetric = state.metrics.getOrNull(1)
@@ -60,17 +75,23 @@ fun ProfileScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Profile & Body Metrics",
+                            text = "danny0012",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = "Measurements & app preferences",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
-                }
+                },
+                    actions = {
+                        IconButton(onClick = { dashboardInfo = "Edit Profile" }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit profile")
+                        }
+                        IconButton(onClick = { dashboardInfo = "Share Profile" }) {
+                            Icon(Icons.Default.Share, contentDescription = "Share profile")
+                        }
+                        IconButton(onClick = { dashboardInfo = "Settings" }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Profile settings")
+                        }
+                    }
             )
         }
     ) { padding ->
@@ -94,6 +115,158 @@ fun ProfileScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(88.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(44.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(18.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("danny0012", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            ProfileCount("Workouts", state.sessions.size)
+                            ProfileCount("Followers", 0)
+                            ProfileCount("Following", 0)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    onClick = { dashboardInfo = "Profile is 80% finished" },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = Color(0xFF2D435A)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Your profile is 80% finished", style = MaterialTheme.typography.titleMedium)
+                        Text("→", style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
+            }
+
+            item {
+                RowexCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentPadding = PaddingValues(vertical = 30.dp)
+                ) {
+                    if (state.sessions.isEmpty()) {
+                        RowexEmptyState(
+                            icon = Icons.Default.CalendarToday,
+                            title = "No data yet",
+                            subtitle = ""
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().height(100.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "${state.sessions.size} workouts",
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                            Text(
+                                "Your ${selectedChart.lowercase()} will appear here",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Duration", "Volume", "Reps").forEach { tab ->
+                        FilterChip(
+                            selected = selectedChart == tab,
+                            onClick = { selectedChart = tab },
+                            label = { Text(tab) }
+                        )
+                    }
+                }
+            }
+
+            item { RowexSectionHeader(title = "Dashboard") }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        ProfileDashboardTile(
+                            "Statistics",
+                            Icons.Default.CalendarToday,
+                            Modifier.weight(1f)
+                        ) { onViewStatistics() }
+                        ProfileDashboardTile(
+                            "Exercises",
+                            Icons.Default.FitnessCenter,
+                            Modifier.weight(1f)
+                        ) { onViewExercises() }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        ProfileDashboardTile(
+                            "Measures",
+                            Icons.Default.Straighten,
+                            Modifier.weight(1f)
+                        ) {
+                            weightInput = latestMetric?.let { formatWeight(it.value) } ?: ""
+                            inputError = null
+                            showAddDialog = true
+                        }
+                        ProfileDashboardTile(
+                            "Calendar",
+                            Icons.Default.CalendarToday,
+                            Modifier.weight(1f)
+                        ) { onViewHistory() }
+                    }
+                }
+            }
+
+            item { RowexSectionHeader(title = "Workouts") }
+            if (state.sessions.isEmpty()) {
+                item {
+                    RowexCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                        RowexEmptyState(
+                            icon = Icons.Default.FitnessCenter,
+                            title = "No workouts",
+                            subtitle = "",
+                            actionLabel = "Start tracking here",
+                            onActionClick = onStartWorkout
+                        )
+                    }
+                }
+            } else {
+                items(state.sessions.take(5), key = { "profile_${it.id}" }) { session ->
+                    RowexCard(contentPadding = PaddingValues(14.dp)) {
+                        Text(session.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${session.exercises.size} exercises · ${session.exercises.sumOf { it.sets.count { set -> set.isCompleted } }} sets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             item {
                 RowexCard {
                     Row(
@@ -338,6 +511,49 @@ fun ProfileScreen(
             },
             onDismiss = { metricToDelete = null }
         )
+    }
+
+    dashboardInfo?.let { title ->
+        AlertDialog(
+            onDismissRequest = { dashboardInfo = null },
+            title = { Text(title) },
+            text = { Text("Profile tools and training insights are available here.") },
+            confirmButton = {
+                TextButton(onClick = { dashboardInfo = null }) { Text("Done") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProfileCount(label: String, count: Int) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$count", style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun ProfileDashboardTile(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(72.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 

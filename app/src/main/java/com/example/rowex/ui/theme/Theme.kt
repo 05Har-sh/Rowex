@@ -109,8 +109,8 @@ private val LightExtendedColors = RowexExtendedColors(
 )
 
 private val DarkExtendedColors = RowexExtendedColors(
-    completedSetSurface = Color(0xFF0A291E),
-    completedSetBorder = Color(0xFF146C4A),
+    completedSetSurface = Color(0xFF143900),
+    completedSetBorder = Color(0xFF3E9F20),
     prAccent = DarkTertiary,
     prContainer = DarkTertiaryContainer,
     onPrContainer = DarkOnTertiaryContainer,
