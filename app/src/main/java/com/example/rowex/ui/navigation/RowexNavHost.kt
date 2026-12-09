@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -48,8 +50,6 @@ fun RowexNavHost(
     val items = listOf(
         BottomNavItem.Home,
         BottomNavItem.Workouts,
-        BottomNavItem.History,
-        BottomNavItem.Progress,
         BottomNavItem.Profile
     )
 
@@ -57,7 +57,9 @@ fun RowexNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
-    val showBottomBar = currentRoute in items.map { it.route }
+    val showBottomBar = currentRoute in items.map { it.route } ||
+        currentRoute == Screen.History.route ||
+        currentRoute == Screen.Progress.route
 
     fun switchTab(route: String) {
         if (currentRoute != route) {
@@ -124,7 +126,7 @@ fun RowexNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = Screen.Workouts.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { fadeIn(animationSpec = tween(220)) },
             exitTransition = { fadeOut(animationSpec = tween(180)) },
@@ -142,7 +144,7 @@ fun RowexNavHost(
                         navController.navigate(Screen.ActiveWorkout.createRoute(templateId = templateId))
                     },
                     onBrowseExercises = {
-                        navController.navigate(Screen.ExerciseLibrary.route)
+                        navController.navigate(Screen.ExerciseLibrary.createRoute())
                     },
                     onCreatePlan = {
                         switchTab(Screen.Workouts.route)
@@ -157,8 +159,11 @@ fun RowexNavHost(
                 val viewModel: WorkoutPlansViewModel = hiltViewModel()
                 WorkoutPlansScreen(
                     viewModel = viewModel,
+                    onStartEmptyWorkout = {
+                        navController.navigate(Screen.ActiveWorkout.createRoute())
+                    },
                     onCreateNewPlan = {
-                        navController.navigate(Screen.ExerciseLibrary.route)
+                        navController.navigate(Screen.ExerciseLibrary.createRoute())
                     },
                     onStartWorkoutFromPlan = { templateId ->
                         navController.navigate(Screen.ActiveWorkout.createRoute(templateId = templateId))
@@ -178,14 +183,44 @@ fun RowexNavHost(
 
             composable(Screen.Profile.route) {
                 val viewModel: ProfileViewModel = hiltViewModel()
-                ProfileScreen(viewModel = viewModel)
+                ProfileScreen(
+                    viewModel = viewModel,
+                    onStartWorkout = {
+                        navController.navigate(Screen.ActiveWorkout.createRoute())
+                    },
+                    onViewStatistics = {
+                        navController.navigate(Screen.Progress.route)
+                    },
+                    onViewExercises = {
+                        navController.navigate(Screen.ExerciseLibrary.createRoute())
+                    },
+                    onViewHistory = {
+                        navController.navigate(Screen.History.route)
+                    }
+                )
             }
 
-            composable(Screen.ExerciseLibrary.route) {
+            composable(
+                route = Screen.ExerciseLibrary.route,
+                arguments = listOf(
+                    navArgument("selectForWorkout") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
+            ) { entry ->
                 val viewModel: ExerciseLibraryViewModel = hiltViewModel()
                 ExerciseLibraryScreen(
                     viewModel = viewModel,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    selectionMode = entry.arguments?.getBoolean("selectForWorkout") ?: false,
+                    onExercisesSelected = { ids ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "selectedExerciseIds",
+                            ArrayList(ids)
+                        )
+                        navController.popBackStack()
+                    }
                 )
             }
 
@@ -195,12 +230,25 @@ fun RowexNavHost(
                     navArgument("templateId") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("sessionId") { type = NavType.StringType; nullable = true; defaultValue = null }
                 )
-            ) {
+            ) { entry ->
                 val viewModel: ActiveWorkoutViewModel = hiltViewModel()
+                val selectedExerciseIds by remember(entry) {
+                    entry.savedStateHandle.getStateFlow(
+                        "selectedExerciseIds",
+                        arrayListOf<String>()
+                    )
+                }.collectAsState()
                 ActiveWorkoutScreen(
                     viewModel = viewModel,
                     onWorkoutFinished = {
                         navController.popBackStack()
+                    },
+                    onAddExercise = {
+                        navController.navigate(Screen.ExerciseLibrary.createRoute(selectForWorkout = true))
+                    },
+                    selectedExerciseIds = selectedExerciseIds,
+                    onSelectedExercisesConsumed = {
+                        entry.savedStateHandle["selectedExerciseIds"] = arrayListOf<String>()
                     }
                 )
             }

@@ -6,7 +6,10 @@ sealed class Screen(val route: String) {
     object History : Screen("history")
     object Progress : Screen("progress")
     object Profile : Screen("profile")
-    object ExerciseLibrary : Screen("exercise_library")
+    object ExerciseLibrary : Screen("exercise_library?selectForWorkout={selectForWorkout}") {
+        fun createRoute(selectForWorkout: Boolean = false) =
+            "exercise_library?selectForWorkout=$selectForWorkout"
+    }
     object CreateEditPlan : Screen("create_edit_plan?planId={planId}") {
         fun createRoute(planId: String? = null) = if (planId != null) "create_edit_plan?planId=$planId" else "create_edit_plan"
     }
