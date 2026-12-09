@@ -1,0 +1,144 @@
+package com.example.rowex.ui.active
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.rowex.domain.model.*
+import com.example.rowex.domain.repository.ExerciseRepository
+import com.example.rowex.domain.repository.WorkoutPlanRepository
+import com.example.rowex.domain.repository.WorkoutSessionRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Inject
+
+data class ActiveWorkoutUiState(
+    val session: WorkoutSession? = null,
+    val isLoading: Boolean = false,
+    val isFinished: Boolean = false
+)
+
+@HiltViewModel
+class ActiveWorkoutViewModel @Inject constructor(
+    private val sessionRepository: WorkoutSessionRepository,
+    private val planRepository: WorkoutPlanRepository,
+    private val exerciseRepository: ExerciseRepository,
+    savedStateHandle: SavedStateHandle
+) : ViewModel() {
+
+    private val templateId: String? = savedStateHandle.get<String>("templateId")?.takeIf { it.isNotBlank() }
+    private val sessionId: String? = savedStateHandle.get<String>("sessionId")?.takeIf { it.isNotBlank() }
+
+    private val _uiState = MutableStateFlow(ActiveWorkoutUiState(isLoading = true))
+    val uiState: StateFlow<ActiveWorkoutUiState> = _uiState.asStateFlow()
+
+    init {
+        loadOrStartSession()
+    }
+
+    private fun loadOrStartSession() {
+        viewModelScope.launch {
+            if (sessionId != null) {
+                val existing = sessionRepository.getSessionById(sessionId)
+                if (existing != null) {
+                    _uiState.value = ActiveWorkoutUiState(session = existing)
+                    return@launch
+                }
+            }
+
+            val active = sessionRepository.getActiveSession()
+            if (active != null) {
+                _uiState.value = ActiveWorkoutUiState(session = active)
+                return@launch
+            }
+
+            val sessionName: String
+            val exercises: List<WorkoutExercise>
+
+            if (templateId != null) {
+                val plan = planRepository.getWorkoutPlanById(templateId)
+                sessionName = plan?.name ?: "Workout"
+                exercises = plan?.exercises?.mapIndexed { index, templateEx ->
+                    WorkoutExercise(
+                        id = UUID.randomUUID().toString(),
+                        sessionId = "",
+                        exerciseId = templateEx.exerciseId,
+                        exerciseName = templateEx.exerciseName,
+                        primaryMuscleGroup = MuscleGroup.CHEST,
+                        trackingType = TrackingType.WEIGHT_REPS,
+                        orderIndex = index,
+                        sets = (1..templateEx.targetSets).map { setNum ->
+                            WorkoutSet(
+                                id = UUID.randomUUID().toString(),
+                                workoutExerciseId = "",
+                                setNumber = setNum,
+                                weightKg = templateEx.suggestedWeightKg,
+                                reps = templateEx.targetRepsMin,
+                                setType = SetType.WORKING,
+                                isCompleted = false
+                            )
+                        }
+                    )
+                } ?: emptyList()
+            } else {
+                sessionName = "Empty Workout"
+                val allEx = exerciseRepository.getAllExercises().firstOrNull() ?: emptyList()
+                val defaultEx = allEx.firstOrNull()
+                exercises = if (defaultEx != null) {
+                    listOf(
+                        WorkoutExercise(
+                            id = UUID.randomUUID().toString(),
+                            sessionId = "",
+                            exerciseId = defaultEx.id,
+                            exerciseName = defaultEx.name,
+                            primaryMuscleGroup = defaultEx.primaryMuscleGroup,
+                            trackingType = defaultEx.trackingType,
+                            orderIndex = 0,
+                            sets = listOf(
+                                WorkoutSet(
+                                    id = UUID.randomUUID().toString(),
+                                    workoutExerciseId = "",
+                                    setNumber = 1,
+                                    weightKg = null,
+                                    reps = null,
+                                    setType = SetType.WORKING,
+                                    isCompleted = false
+                                )
+                            )
+                        )
+                    )
+                } else emptyList()
+            }
+
+            val newId = sessionRepository.startSession(sessionName, templateId, exercises)
+            val startedSession = sessionRepository.getSessionById(newId)
+            _uiState.value = ActiveWorkoutUiState(session = startedSession)
+        }
+    }
+
+    fun toggleSetCompletion(set: WorkoutSet, weight: Double?, reps: Int?) {
+        viewModelScope.launch {
+            val updated = set.copy(
+                isCompleted = !set.isCompleted,
+                weightKg = weight ?: set.weightKg,
+                reps = reps ?: set.reps,
+                completedAtMs = if (!set.isCompleted) System.currentTimeMillis() else null
+            )
+            sessionRepository.updateSet(updated)
+            _uiState.value.session?.id?.let { id ->
+                val refreshed = sessionRepository.getSessionById(id)
+                _uiState.value = _uiState.value.copy(session = refreshed)
+            }
+        }
+    }
+
+    fun finishWorkout() {
+        viewModelScope.launch {
+            _uiState.value.session?.id?.let { id ->
+                sessionRepository.updateSessionStatus(id, SessionStatus.COMPLETED)
+                _uiState.value = _uiState.value.copy(isFinished = true)
+            }
+        }
+    }
+}
