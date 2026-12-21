@@ -18,6 +18,7 @@ data class WorkoutExercise(
     val exerciseName: String,
     val primaryMuscleGroup: MuscleGroup,
     val trackingType: TrackingType = TrackingType.WEIGHT_REPS,
+    val volumeMultiplier: Int = 1,
     val sets: List<WorkoutSet> = emptyList(),
     val orderIndex: Int = 0,
     val notes: String = ""

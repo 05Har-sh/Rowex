@@ -4,9 +4,9 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,20 +23,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -55,15 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.rowex.R
 import com.example.rowex.domain.model.WorkoutPlan
 import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.ui.components.RowexBadge
@@ -77,6 +80,7 @@ import com.example.rowex.ui.components.formatElapsedTimer
 import com.example.rowex.ui.components.formatVolumeCompact
 import com.example.rowex.ui.theme.RowexNumericTextStyles
 import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.utils.formatPlural
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -178,16 +182,19 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Standalone Dark Activity Calendar View
+            // 1. Collapsible 7-day / Monthly Activity Calendar with Workout Count Badges
             item {
-                HomeWorkoutCalendar(
+                CollapsibleWorkoutCalendar(
                     completedSessions = state.allCompletedSessions
                 )
             }
 
-            // 2. Training Hero Card ("Build your strongest session") below the calendar
+            // 2. Weekly Goal Ring Hero Card
             item {
-                TrainingHeroCard(
+                WeeklyGoalHeroCard(
+                    completedCount = state.completedSessionsCountThisWeek,
+                    targetGoal = 4,
+                    nextRoutineName = state.recentPlans.firstOrNull()?.name ?: "Full Body Workout",
                     onStart = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         onStartEmptyWorkout()
@@ -209,17 +216,17 @@ fun HomeScreen(
                         RowexMetricTile(
                             label = "Workouts",
                             value = "${state.completedSessionsCountThisWeek}",
-                            unit = "total",
+                            unit = "completed",
                             icon = Icons.Default.CheckCircle,
-                            accentColor = MaterialTheme.colorScheme.primary,
+                            accentColor = Color(0xFF0A84FF),
                             modifier = Modifier.weight(1f)
                         )
                         RowexMetricTile(
-                            label = "Recent Volume",
+                            label = "This Week's Volume",
                             value = formatVolumeCompact(recentVolumeKg),
                             unit = "kg",
                             icon = Icons.Default.Bolt,
-                            accentColor = MaterialTheme.colorScheme.secondary,
+                            accentColor = Color(0xFF38BDF8),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -252,10 +259,10 @@ fun HomeScreen(
                 item {
                     RowexCard {
                         RowexEmptyState(
-                            icon = Icons.Default.FitnessCenter,
+                            icon = Icons.Rounded.Layers,
                             title = "No workout plans yet",
                             subtitle = "Build reusable routines or start an empty session right away.",
-                            actionLabel = "Go to Workouts",
+                            actionLabel = "Go to Workout",
                             onActionClick = onCreatePlan
                         )
                     }
@@ -273,9 +280,96 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeWorkoutCalendar(
+private fun WeeklyGoalHeroCard(
+    completedCount: Int,
+    targetGoal: Int = 4,
+    nextRoutineName: String,
+    onStart: () -> Unit
+) {
+    val progressRatio = (completedCount.toFloat() / targetGoal.toFloat()).coerceIn(0f, 1f)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF1C1C1E),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(56.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            progress = { progressRatio },
+                            modifier = Modifier.fillMaxSize(),
+                            color = Color(0xFF0A84FF),
+                            trackColor = Color(0xFF2C2C2E),
+                            strokeWidth = 5.dp
+                        )
+                        Text(
+                            text = "$completedCount/$targetGoal",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Weekly Goal",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            RowexBadge(
+                                text = "🔥 1 wk streak",
+                                containerColor = Color(0xFF332000),
+                                contentColor = Color(0xFFFBBF24)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Next Up: $nextRoutineName · ~45 min",
+                            fontSize = 13.sp,
+                            color = Color(0xFF8E8E93)
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onStart,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Start Workout", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleWorkoutCalendar(
     completedSessions: List<WorkoutSession>
 ) {
+    var isExpanded by remember { mutableStateOf(false) }
     var calendarState by remember { mutableStateOf(Calendar.getInstance()) }
     val view = LocalView.current
 
@@ -284,9 +378,10 @@ private fun HomeWorkoutCalendar(
         monthYearFormat.format(calendarState.time)
     }
 
-    val workoutDatesSet = remember(completedSessions) {
+    val workoutCountMap = remember(completedSessions) {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        completedSessions.map { sdf.format(Date(it.startTimeEpochMs)) }.toSet()
+        completedSessions.groupBy { sdf.format(Date(it.startTimeEpochMs)) }
+            .mapValues { it.value.size }
     }
 
     val todaySdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
@@ -303,10 +398,23 @@ private fun HomeWorkoutCalendar(
     val currentYear = displayedCal.get(Calendar.YEAR)
     val currentMonth = displayedCal.get(Calendar.MONTH)
 
+    val todayCal = Calendar.getInstance()
+    val todayDayOfMonth = todayCal.get(Calendar.DAY_OF_MONTH)
+    val totalSlots = firstDayOfWeekIndex + maxDaysInMonth
+    val rows = (totalSlots + 6) / 7
+
+    val todaySlot = firstDayOfWeekIndex + todayDayOfMonth - 1
+    val todayRowIndex = (todaySlot / 7).coerceIn(0, (rows - 1).coerceAtLeast(0))
+
+    val startRow = if (isExpanded) 0 else todayRowIndex
+    val endRow = if (isExpanded) rows else (todayRowIndex + 1)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF1C1C1E))
+            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -315,7 +423,7 @@ private fun HomeWorkoutCalendar(
         ) {
             Text(
                 text = displayedMonthText,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
@@ -328,7 +436,7 @@ private fun HomeWorkoutCalendar(
                         newCal.add(Calendar.MONTH, -1)
                         calendarState = newCal
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
@@ -337,8 +445,6 @@ private fun HomeWorkoutCalendar(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
-
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -346,7 +452,7 @@ private fun HomeWorkoutCalendar(
                         newCal.add(Calendar.MONTH, 1)
                         calendarState = newCal
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -354,10 +460,21 @@ private fun HomeWorkoutCalendar(
                         tint = Color.White
                     )
                 }
+
+                IconButton(
+                    onClick = { isExpanded = !isExpanded },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Expand/Collapse",
+                        tint = Color(0xFF0A84FF)
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         val dayHeaders = listOf("S", "M", "T", "W", "T", "F", "S")
         Row(
@@ -367,7 +484,7 @@ private fun HomeWorkoutCalendar(
             dayHeaders.forEach { header ->
                 Text(
                     text = header,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFF8E8E93),
                     textAlign = TextAlign.Center,
@@ -376,13 +493,10 @@ private fun HomeWorkoutCalendar(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        val totalSlots = firstDayOfWeekIndex + maxDaysInMonth
-        val rows = (totalSlots + 6) / 7
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (r in 0 until rows) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (r in startRow until endRow) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround
@@ -394,7 +508,7 @@ private fun HomeWorkoutCalendar(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp),
+                                .height(36.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (dayNumber in 1..maxDaysInMonth) {
@@ -405,16 +519,17 @@ private fun HomeWorkoutCalendar(
                                     currentMonth + 1,
                                     dayNumber
                                 )
-                                val isWorkoutDay = workoutDatesSet.contains(dateStr)
+                                val count = workoutCountMap[dateStr] ?: 0
+                                val isWorkoutDay = count > 0
                                 val isToday = (dateStr == todayDateStr)
 
                                 val bgModifier = when {
                                     isWorkoutDay -> Modifier
-                                        .size(34.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFFDBA74))
                                     isToday -> Modifier
-                                        .size(34.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
                                         .border(1.5.dp, Color.White, CircleShape)
                                     else -> Modifier
@@ -432,88 +547,32 @@ private fun HomeWorkoutCalendar(
                                 ) {
                                     Text(
                                         text = "$dayNumber",
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = if (isWorkoutDay || isToday) FontWeight.Bold else FontWeight.Normal,
                                         color = textColor
                                     )
+                                    if (count >= 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF0A84FF)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "$count",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrainingHeroCard(onStart: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(188.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-        ),
-        onClick = onStart
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_rowex_arc),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(MaterialTheme.shapes.large)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            0f to Color(0xFF11161D).copy(alpha = 0.98f),
-                            0.62f to Color(0xFF11161D).copy(alpha = 0.18f),
-                            1f to Color(0xFF11161D).copy(alpha = 0.05f)
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(18.dp)
-            ) {
-                RowexBadge(
-                    text = "TODAY'S TRAINING",
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Build your\nstrongest session",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF7F8F2)
-                )
-            }
-            FilledTonalIconButton(
-                onClick = onStart,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .size(52.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Start workout",
-                    modifier = Modifier.size(24.dp)
-                )
             }
         }
     }
@@ -541,8 +600,8 @@ private fun ActiveSessionBanner(
 
     RowexCard(
         onClick = onResume,
-        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+        containerColor = Color(0xFF07284A),
+        borderColor = Color(0xFF0A84FF)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -557,19 +616,19 @@ private fun ActiveSessionBanner(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(Color(0xFF0A84FF))
                 )
                 Text(
                     text = "LIVE SESSION",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = Color(0xFF0A84FF)
                 )
             }
             RowexBadge(
                 text = formatElapsedTimer(session.startTimeEpochMs, nowMs),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface
+                containerColor = Color(0xFF1C1C1E),
+                contentColor = Color.White
             )
         }
 
@@ -578,26 +637,27 @@ private fun ActiveSessionBanner(
         Text(
             text = session.name,
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface
+            color = Color.White
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "${session.exercises.size} exercises · $completedSets/$totalSets sets completed",
+            text = "${formatPlural(session.exercises.size, "exercise", "exercises")} · $completedSets/$totalSets sets completed",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color(0xFF8E8E93)
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = onResume,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Resume Workout")
+            Text("Resume Workout", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -625,36 +685,49 @@ private fun RecentSessionRow(session: WorkoutSession) {
                     modifier = Modifier
                         .size(40.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(Color(0xFF2C2C2E)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.CalendarToday,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = Color(0xFF0A84FF)
                     )
                 }
                 Column {
                     Text(
                         text = session.name,
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${dateFormat.format(Date(session.startTimeEpochMs))} · ${session.exercises.size} exercises · $completedSets sets",
+                        text = "${dateFormat.format(Date(session.startTimeEpochMs))} · ${formatPlural(session.exercises.size, "exercise", "exercises")} · ${formatPlural(completedSets, "set", "sets")}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Color(0xFF8E8E93),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            RowexBadge(
-                text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RowexBadge(
+                    text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs)
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color(0xFF8E8E93),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
@@ -674,14 +747,16 @@ private fun PlanQuickStartCard(
                 Text(
                     text = plan.name,
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${plan.exercises.size} exercises",
+                    text = formatPlural(plan.exercises.size, "exercise", "exercises"),
                     style = RowexNumericTextStyles.InlineValue,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color(0xFF8E8E93)
                 )
             }
             FilledTonalIconButton(
@@ -690,7 +765,8 @@ private fun PlanQuickStartCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Start ${plan.name}"
+                    contentDescription = "Start ${plan.name}",
+                    tint = Color(0xFF0A84FF)
                 )
             }
         }

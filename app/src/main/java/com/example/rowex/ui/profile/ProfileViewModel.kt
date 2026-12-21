@@ -35,10 +35,14 @@ class ProfileViewModel @Inject constructor(
         bodyMetricRepository.getAllMetrics(),
         sessionRepository.getAllSessions()
     ) { profile, metrics, sessions ->
+        val completedSessions = sessions.filter { session ->
+            session.status.name == "COMPLETED" &&
+                session.exercises.any { ex -> ex.sets.any { s -> s.isCompleted } }
+        }
         ProfileUiState(
             userProfile = profile,
             metrics = metrics,
-            sessions = sessions.filter { it.status.name == "COMPLETED" },
+            sessions = completedSessions,
             isLoading = false
         )
     }

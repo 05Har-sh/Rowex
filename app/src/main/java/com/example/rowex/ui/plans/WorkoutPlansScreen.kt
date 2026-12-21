@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,12 +42,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.rowex.R
 import com.example.rowex.domain.model.WorkoutPlan
 import com.example.rowex.ui.components.RowexBadge
@@ -54,6 +58,12 @@ import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.RowexSectionHeader
 import com.example.rowex.ui.theme.RowexThemeTokens
+
+data class StarterTemplate(
+    val title: String,
+    val description: String,
+    val exerciseCount: Int
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +78,15 @@ fun WorkoutPlansScreen(
     val spacing = RowexThemeTokens.spacing
     var planToDelete by remember { mutableStateOf<WorkoutPlan?>(null) }
 
+    val starterTemplates = remember {
+        listOf(
+            StarterTemplate("Push Day", "Chest, Shoulders & Triceps focus", 4),
+            StarterTemplate("Pull Day", "Back & Biceps focus", 4),
+            StarterTemplate("Legs & Core", "Quads, Hamstrings & Calves", 4),
+            StarterTemplate("Upper Body", "Chest, Back & Arms Hypertrophy", 5)
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -78,7 +97,7 @@ fun WorkoutPlansScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Workout",
+                            text = "Workouts",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -105,37 +124,43 @@ fun WorkoutPlansScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg)
             ) {
+                // Prominent Vibrant Primary CTA for "+ Start Empty Workout"
                 item {
-                    Surface(
+                    Button(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             onStartEmptyWorkout()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+                        shape = MaterialTheme.shapes.medium
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
-                            Text("Start Empty Workout", style = MaterialTheme.typography.titleMedium)
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Start Empty Workout",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
 
                 item { RowexSectionHeader(title = "Routines") }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                        // New Routine button with plus icon and centered text
                         RoutineActionCardWithPlus(
                             title = "New Routine",
                             onClick = onCreateNewPlan,
                             modifier = Modifier.weight(1f)
                         )
-                        // Explore Exercises button with 4th custom icon
                         RoutineActionCardWithPainter(
                             title = "Explore Exercises",
                             painter = painterResource(id = R.drawable.ic_explore_exercises),
@@ -148,7 +173,7 @@ fun WorkoutPlansScreen(
                 if (state.plans.isNotEmpty()) {
                     item {
                         RowexSectionHeader(
-                            title = "Your Routines",
+                            title = "Your Saved Routines",
                             subtitle = "${state.plans.size} saved"
                         )
                     }
@@ -168,6 +193,24 @@ fun WorkoutPlansScreen(
                             }
                         )
                     }
+                }
+
+                // Pre-built Starter Routines
+                item {
+                    RowexSectionHeader(
+                        title = "Starter Templates",
+                        subtitle = "Quick pre-configured workout splits"
+                    )
+                }
+
+                items(starterTemplates, key = { it.title }) { template ->
+                    StarterTemplateCard(
+                        template = template,
+                        onStart = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            onStartEmptyWorkout()
+                        }
+                    )
                 }
             }
         }
@@ -189,6 +232,50 @@ fun WorkoutPlansScreen(
 }
 
 @Composable
+private fun StarterTemplateCard(
+    template: StarterTemplate,
+    onStart: () -> Unit
+) {
+    RowexCard(onClick = onStart) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = template.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = template.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8E8E93)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Button(
+                onClick = onStart,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E)),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color(0xFF0789F9),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Start", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
 private fun RoutineActionCardWithPlus(
     title: String,
     onClick: () -> Unit,
@@ -196,9 +283,9 @@ private fun RoutineActionCardWithPlus(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(112.dp),
+        modifier = modifier.height(104.dp),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant
+        color = Color(0xFF1C1C1E)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -208,13 +295,15 @@ private fun RoutineActionCardWithPlus(
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                modifier = Modifier.size(28.dp)
+                tint = Color.White,
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
     }
@@ -229,9 +318,9 @@ private fun RoutineActionCardWithPainter(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(112.dp),
+        modifier = modifier.height(104.dp),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant
+        color = Color(0xFF1C1C1E)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -241,13 +330,15 @@ private fun RoutineActionCardWithPainter(
             Icon(
                 painter = painter,
                 contentDescription = null,
-                modifier = Modifier.size(26.dp)
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
     }
