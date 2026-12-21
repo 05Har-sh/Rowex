@@ -42,12 +42,18 @@ class ExerciseRepositoryImpl @Inject constructor(
 
     private fun ExerciseEntity.toDomain(): Exercise {
         val secondaryList = if (secondaryMuscles.isBlank()) emptyList() else secondaryMuscles.split(",").mapNotNull {
-            try { MuscleGroup.valueOf(it.uppercase().replace(" ", "_")) } catch (e: Exception) { null }
+            try { MuscleGroup.valueOf(it.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { null }
         }
-        val primary = try { MuscleGroup.valueOf(primaryMuscleGroup.uppercase().replace(" ", "_")) } catch (e: Exception) { MuscleGroup.CHEST }
-        val eq = try { EquipmentCategory.valueOf(equipment.uppercase().replace(" ", "_")) } catch (e: Exception) { EquipmentCategory.BARBELL }
-        val cat = try { ExerciseCategory.valueOf(category.uppercase().replace(" ", "_")) } catch (e: Exception) { ExerciseCategory.CHEST }
-        val track = try { TrackingType.valueOf(trackingType.uppercase().replace(" & ", "_").replace(" ", "_")) } catch (e: Exception) { TrackingType.WEIGHT_REPS }
+        val primary = try { MuscleGroup.valueOf(primaryMuscleGroup.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { MuscleGroup.CHEST }
+        val eq = try { EquipmentCategory.valueOf(equipment.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { EquipmentCategory.BARBELL }
+        val cat = try { ExerciseCategory.valueOf(category.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { ExerciseCategory.CHEST }
+        val track = try { TrackingType.valueOf(trackingType.trim()) } catch (e: Exception) { TrackingType.WEIGHT_REPS }
+        val mech = try { Mechanics.valueOf(mechanics.trim()) } catch (e: Exception) { Mechanics.COMPOUND }
+        val diff = try { Difficulty.valueOf(difficulty.trim()) } catch (e: Exception) { Difficulty.BEG }
+
+        val aliasList = if (aliases.isBlank()) emptyList() else aliases.split(",").map { it.trim() }
+        val priMusclesList = if (primaryMuscles.isBlank()) emptyList() else primaryMuscles.split(",").map { it.trim() }
+        val altList = if (alternativeIds.isBlank()) emptyList() else alternativeIds.split(",").map { it.trim() }
 
         return Exercise(
             id = id,
@@ -59,7 +65,20 @@ class ExerciseRepositoryImpl @Inject constructor(
             instructions = instructions,
             trackingType = track,
             isFavorite = isFavorite,
-            isRecentlyUsed = isRecentlyUsed
+            isRecentlyUsed = isRecentlyUsed,
+            aliases = aliasList,
+            primaryMuscles = priMusclesList,
+            mechanics = mech,
+            difficulty = diff,
+            isUnilateral = isUnilateral,
+            volumeMultiplier = volumeMultiplier,
+            supports1RM = supports1RM,
+            defaultRestSec = defaultRestSec,
+            howTo = howTo,
+            commonMistakes = commonMistakes,
+            breathingCue = breathingCue,
+            alternativeIds = altList,
+            isCustom = isCustom
         )
     }
 }

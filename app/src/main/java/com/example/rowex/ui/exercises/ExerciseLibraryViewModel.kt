@@ -12,7 +12,11 @@ import javax.inject.Inject
 data class ExerciseLibraryUiState(
     val exercises: List<Exercise> = emptyList(),
     val searchQuery: String = "",
+    val favoritesOnly: Boolean = false,
     val selectedMuscleGroup: String? = null,
+    val selectedEquipment: String? = null,
+    val muscleCounts: Map<String, Int> = emptyMap(),
+    val equipmentCounts: Map<String, Int> = emptyMap(),
     val isLoading: Boolean = false
 )
 
@@ -22,22 +26,63 @@ class ExerciseLibraryViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
+    private val _favoritesOnly = MutableStateFlow(false)
     private val _selectedMuscleGroup = MutableStateFlow<String?>(null)
+    private val _selectedEquipment = MutableStateFlow<String?>(null)
+
+    val muscleCategories = listOf("All Muscles", "Chest", "Back", "Shoulders", "Arms", "Legs", "Glutes", "Core", "Full Body", "Cardio")
+    val equipmentCategories = listOf("All Equipment", "Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Other")
 
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
         exerciseRepository.getAllExercises(),
         _searchQuery,
-        _selectedMuscleGroup
-    ) { exercises, query, muscle ->
-        val filtered = exercises.filter { ex ->
-            val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.name.contains(query, ignoreCase = true)
-            val matchesMuscle = muscle == null || ex.primaryMuscleGroup.displayName.equals(muscle, ignoreCase = true)
-            matchesQuery && matchesMuscle
+        _favoritesOnly,
+        _selectedMuscleGroup,
+        _selectedEquipment
+    ) { rawExercises, query, favs, muscle, equip ->
+
+        // Muscle Counts (query + favs + equipment, ignoring muscle)
+        val muscleBase = rawExercises.filter { ex ->
+            val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.displayName.contains(query, ignoreCase = true)
+            val matchesFav = !favs || ex.isFavorite
+            val matchesEquip = equip == null || ex.equipment.displayName.equals(equip, ignoreCase = true) || (equip == "Other" && isOtherEquipment(ex.equipment.displayName))
+            matchesQuery && matchesFav && matchesEquip
         }
+        val mCounts = muscleCategories.associateWith { mCat ->
+            if (mCat == "All Muscles") muscleBase.size
+            else muscleBase.count { it.primaryMuscleGroup.displayName.equals(mCat, ignoreCase = true) }
+        }
+
+        // Equipment Counts (query + favs + muscle, ignoring equipment)
+        val equipBase = rawExercises.filter { ex ->
+            val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.displayName.contains(query, ignoreCase = true)
+            val matchesFav = !favs || ex.isFavorite
+            val matchesMuscle = muscle == null || ex.primaryMuscleGroup.displayName.equals(muscle, ignoreCase = true)
+            matchesQuery && matchesFav && matchesMuscle
+        }
+        val eCounts = equipmentCategories.associateWith { eCat ->
+            if (eCat == "All Equipment") equipBase.size
+            else if (eCat == "Other") equipBase.count { isOtherEquipment(it.equipment.displayName) }
+            else equipBase.count { it.equipment.displayName.equals(eCat, ignoreCase = true) }
+        }
+
+        // Filtered Exercises (all filters combined)
+        val filtered = rawExercises.filter { ex ->
+            val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.displayName.contains(query, ignoreCase = true)
+            val matchesFav = !favs || ex.isFavorite
+            val matchesMuscle = muscle == null || ex.primaryMuscleGroup.displayName.equals(muscle, ignoreCase = true)
+            val matchesEquip = equip == null || ex.equipment.displayName.equals(equip, ignoreCase = true) || (equip == "Other" && isOtherEquipment(ex.equipment.displayName))
+            matchesQuery && matchesFav && matchesMuscle && matchesEquip
+        }
+
         ExerciseLibraryUiState(
             exercises = filtered,
             searchQuery = query,
+            favoritesOnly = favs,
             selectedMuscleGroup = muscle,
+            selectedEquipment = equip,
+            muscleCounts = mCounts,
+            equipmentCounts = eCounts,
             isLoading = false
         )
     }.stateIn(
@@ -50,13 +95,33 @@ class ExerciseLibraryViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
+    fun toggleFavoritesOnly() {
+        _favoritesOnly.value = !_favoritesOnly.value
+    }
+
     fun onMuscleGroupSelected(muscle: String?) {
         _selectedMuscleGroup.value = muscle
+    }
+
+    fun onEquipmentSelected(equip: String?) {
+        _selectedEquipment.value = equip
+    }
+
+    fun resetAllFilters() {
+        _favoritesOnly.value = false
+        _selectedMuscleGroup.value = null
+        _selectedEquipment.value = null
+        _searchQuery.value = ""
     }
 
     fun toggleFavorite(exerciseId: String, currentFavorite: Boolean) {
         viewModelScope.launch {
             exerciseRepository.toggleFavorite(exerciseId, !currentFavorite)
         }
+    }
+
+    private fun isOtherEquipment(eqDisplayName: String): Boolean {
+        val standard = setOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell")
+        return !standard.contains(eqDisplayName)
     }
 }
