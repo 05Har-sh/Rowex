@@ -26,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Female
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Male
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SaveAlt
@@ -253,6 +255,11 @@ fun ProfileScreen(
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val avatarIcon = when (state.userProfile.gender.trim().lowercase()) {
+                        "female" -> Icons.Default.Female
+                        else -> Icons.Default.Male
+                    }
+
                     Box(
                         modifier = Modifier
                             .size(80.dp)
@@ -262,10 +269,10 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Person,
+                            imageVector = avatarIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = Color(0xFF8E8E93)
+                            modifier = Modifier.size(44.dp),
+                            tint = Color.White
                         )
                     }
 
@@ -915,6 +922,11 @@ private fun EditProfileScreen(
     var height by remember { mutableStateOf(profile.heightValue.toString()) }
     var weight by remember { mutableStateOf(profile.weightValue.toString()) }
 
+    val editAvatarIcon = when (sex.trim().lowercase()) {
+        "female" -> Icons.Default.Female
+        else -> Icons.Default.Male
+    }
+
     Scaffold(
         containerColor = Color(0xFF000000),
         topBar = {
@@ -971,10 +983,10 @@ private fun EditProfileScreen(
                             .background(Color(0xFF1C1C1E)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(50.dp), tint = Color(0xFF8E8E93))
+                        Icon(editAvatarIcon, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.White)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Change Picture", color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Avatar Symbol", color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
 

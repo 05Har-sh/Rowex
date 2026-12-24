@@ -32,8 +32,6 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Button
@@ -182,9 +180,9 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Collapsible 7-day / Monthly Activity Calendar with Workout Count Badges
+            // 1. Extended Monthly Activity Calendar with Workout Count Badges
             item {
-                CollapsibleWorkoutCalendar(
+                WorkoutCalendarView(
                     completedSessions = state.allCompletedSessions
                 )
             }
@@ -366,10 +364,9 @@ private fun WeeklyGoalHeroCard(
 }
 
 @Composable
-private fun CollapsibleWorkoutCalendar(
+private fun WorkoutCalendarView(
     completedSessions: List<WorkoutSession>
 ) {
-    var isExpanded by remember { mutableStateOf(false) }
     var calendarState by remember { mutableStateOf(Calendar.getInstance()) }
     val view = LocalView.current
 
@@ -398,16 +395,8 @@ private fun CollapsibleWorkoutCalendar(
     val currentYear = displayedCal.get(Calendar.YEAR)
     val currentMonth = displayedCal.get(Calendar.MONTH)
 
-    val todayCal = Calendar.getInstance()
-    val todayDayOfMonth = todayCal.get(Calendar.DAY_OF_MONTH)
     val totalSlots = firstDayOfWeekIndex + maxDaysInMonth
     val rows = (totalSlots + 6) / 7
-
-    val todaySlot = firstDayOfWeekIndex + todayDayOfMonth - 1
-    val todayRowIndex = (todaySlot / 7).coerceIn(0, (rows - 1).coerceAtLeast(0))
-
-    val startRow = if (isExpanded) 0 else todayRowIndex
-    val endRow = if (isExpanded) rows else (todayRowIndex + 1)
 
     Column(
         modifier = Modifier
@@ -460,17 +449,6 @@ private fun CollapsibleWorkoutCalendar(
                         tint = Color.White
                     )
                 }
-
-                IconButton(
-                    onClick = { isExpanded = !isExpanded },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Expand/Collapse",
-                        tint = Color(0xFF0A84FF)
-                    )
-                }
             }
         }
 
@@ -496,7 +474,7 @@ private fun CollapsibleWorkoutCalendar(
         Spacer(modifier = Modifier.height(8.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (r in startRow until endRow) {
+            for (r in 0 until rows) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround

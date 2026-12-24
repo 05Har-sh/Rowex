@@ -3,16 +3,18 @@ package com.example.rowex.ui.active
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -33,14 +34,25 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -51,8 +63,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.rowex.domain.model.SetType
-import com.example.rowex.domain.model.TrackingType
 import com.example.rowex.domain.model.WorkoutExercise
 import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.domain.model.WorkoutSet
@@ -67,6 +79,8 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.floor
 
 private val CompletedGreenBg = Color(0xFF22C55E).copy(alpha = 0.07f)
 private val CompletedGreenBadge = Color(0xFF22C55E)
@@ -81,6 +95,8 @@ fun ActiveWorkoutScreen(
     onSelectedExercisesConsumed: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val timerState = state.timerState
+
     val view = LocalView.current
     val spacing = RowexThemeTokens.spacing
     var showSaveScreen by remember { mutableStateOf(false) }
@@ -90,77 +106,29 @@ fun ActiveWorkoutScreen(
     var showEmptyWorkoutDialog by remember { mutableStateOf(false) }
     var showPlateCalculator by remember { mutableStateOf(false) }
     var plateCalcTargetKg by remember { mutableDoubleStateOf(60.0) }
+    var exerciseToDelete by remember { mutableStateOf<WorkoutExercise?>(null) }
+    var restExerciseTargetName by remember { mutableStateOf("") }
+    var chosenRestDurationSecs by remember { mutableIntStateOf(timerState.restDurationSecs.coerceAtLeast(30)) }
 
-    var restExerciseName by remember { mutableStateOf("") }
-    var restEnabled by remember { mutableStateOf(false) }
-    var restDuration by remember { mutableIntStateOf(60) }
-    var restRunning by remember { mutableStateOf(false) }
-    var restStartedAt by remember { mutableLongStateOf(0L) }
-    var restRemaining by remember { mutableIntStateOf(0) }
-
-    // Persistent Stopwatch state
-    var swRunning by remember { mutableStateOf(false) }
-    var swStartTime by remember { mutableLongStateOf(0L) }
-    var swAccumulatedTime by remember { mutableLongStateOf(0L) }
-    var swCurrentTime by remember { mutableLongStateOf(0L) }
-
-    // Persistent Timer state
-    var timerTargetSecs by remember { mutableIntStateOf(180) }
-    var timerRunning by remember { mutableStateOf(false) }
-    var timerStartedAt by remember { mutableLongStateOf(0L) }
-    var timerRemaining by remember { mutableIntStateOf(180) }
+    var swCurrentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timerState.swRunning) {
+        if (timerState.swRunning) {
+            while (timerState.swRunning) {
+                swCurrentTime = System.currentTimeMillis()
+                delay(100)
+            }
+        }
+    }
+    val swElapsedMs = if (timerState.swRunning) {
+        timerState.swAccumulatedMs + (swCurrentTime - timerState.swStartTimeMs)
+    } else {
+        timerState.swAccumulatedMs
+    }
 
     LaunchedEffect(selectedExerciseIds) {
         if (selectedExerciseIds.isNotEmpty()) {
             viewModel.addExercises(selectedExerciseIds)
             onSelectedExercisesConsumed()
-        }
-    }
-
-    // Stopwatch ticker
-    LaunchedEffect(swRunning, swStartTime) {
-        if (swRunning) {
-            while (swRunning) {
-                swCurrentTime = System.currentTimeMillis()
-                delay(50)
-            }
-        }
-    }
-    val swElapsedMs = if (swRunning) {
-        swAccumulatedTime + (swCurrentTime - swStartTime)
-    } else {
-        swAccumulatedTime
-    }
-
-    // Timer ticker
-    LaunchedEffect(timerRunning, timerStartedAt, timerTargetSecs) {
-        if (timerRunning) {
-            while (timerRemaining > 0) {
-                val elapsed = ((System.currentTimeMillis() - timerStartedAt) / 1000).toInt()
-                timerRemaining = (timerTargetSecs - elapsed).coerceAtLeast(0)
-                if (timerRemaining == 0) {
-                    timerRunning = false
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    break
-                }
-                delay(250)
-            }
-        }
-    }
-
-    // Rest timer ticker
-    LaunchedEffect(restRunning, restStartedAt, restDuration) {
-        if (restRunning) {
-            while (restRemaining > 0) {
-                val elapsed = ((System.currentTimeMillis() - restStartedAt) / 1000).toInt()
-                restRemaining = (restDuration - elapsed).coerceAtLeast(0)
-                if (restRemaining == 0) {
-                    restRunning = false
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    break
-                }
-                delay(250)
-            }
         }
     }
 
@@ -251,14 +219,15 @@ fun ActiveWorkoutScreen(
                         }
                     },
                     title = {
-                        val isStopwatchActive = swRunning || swAccumulatedTime > 0
-                        val isTimerActive = timerRunning || (timerRemaining > 0 && timerRemaining < timerTargetSecs)
+                        val isStopwatchActive = timerState.swRunning || timerState.swAccumulatedMs > 0
+                        val isTimerActive = timerState.timerRunning || (timerState.timerRemainingSecs > 0 && timerState.timerRemainingSecs < timerState.timerTargetSecs)
 
                         when {
                             isStopwatchActive -> {
                                 val mins = (swElapsedMs / 60000)
                                 val secs = (swElapsedMs % 60000) / 1000
                                 Surface(
+                                    onClick = { showClock = true },
                                     shape = RoundedCornerShape(16.dp),
                                     color = Color(0xFF143900).copy(alpha = 0.6f),
                                     border = BorderStroke(1.5.dp, Color(0xFF34C759))
@@ -280,6 +249,7 @@ fun ActiveWorkoutScreen(
                             }
                             isTimerActive -> {
                                 Surface(
+                                    onClick = { showClock = true },
                                     shape = RoundedCornerShape(16.dp),
                                     color = Color(0xFF143900).copy(alpha = 0.6f),
                                     border = BorderStroke(1.5.dp, Color(0xFF34C759))
@@ -291,7 +261,7 @@ fun ActiveWorkoutScreen(
                                     ) {
                                         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
                                         Text(
-                                            text = String.format(Locale.US, "Timer  %02d:%02d", timerRemaining / 60, timerRemaining % 60),
+                                            text = String.format(Locale.US, "Timer  %02d:%02d", timerState.timerRemainingSecs / 60, timerState.timerRemainingSecs % 60),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -344,14 +314,15 @@ fun ActiveWorkoutScreen(
             }
         },
         bottomBar = {
-            if (restRunning && restRemaining > 0) {
+            // Sticky Rest Timer Mini-Bar
+            if (timerState.restRunning && timerState.restRemainingSecs > 0) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF1C1C1E),
                     border = BorderStroke(1.dp, Color(0xFF2C2C2E))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        val progress = (restRemaining.toFloat() / restDuration.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        val progress = (timerState.restRemainingSecs.toFloat() / timerState.restDurationSecs.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth().height(4.dp),
@@ -371,7 +342,7 @@ fun ActiveWorkoutScreen(
                             ) {
                                 Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF22C55E), modifier = Modifier.size(20.dp))
                                 Text(
-                                    text = "Rest: ${restRemaining / 60}:${String.format(Locale.US, "%02d", restRemaining % 60)}",
+                                    text = "Rest: ${timerState.restRemainingSecs / 60}:${String.format(Locale.US, "%02d", timerState.restRemainingSecs % 60)}",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -380,15 +351,7 @@ fun ActiveWorkoutScreen(
 
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(
-                                    onClick = {
-                                        if (restRemaining > 15) {
-                                            restRemaining -= 15
-                                            restStartedAt = System.currentTimeMillis() - ((restDuration - restRemaining) * 1000L)
-                                        } else {
-                                            restRemaining = 0
-                                            restRunning = false
-                                        }
-                                    },
+                                    onClick = { viewModel.adjustRestTimer(-15) },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -397,11 +360,7 @@ fun ActiveWorkoutScreen(
                                 }
 
                                 Button(
-                                    onClick = {
-                                        restDuration += 15
-                                        restRemaining += 15
-                                        restStartedAt = System.currentTimeMillis() - ((restDuration - restRemaining) * 1000L)
-                                    },
+                                    onClick = { viewModel.adjustRestTimer(15) },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -410,10 +369,7 @@ fun ActiveWorkoutScreen(
                                 }
 
                                 Button(
-                                    onClick = {
-                                        restRunning = false
-                                        restRemaining = 0
-                                    },
+                                    onClick = { viewModel.skipRestTimer() },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -433,6 +389,28 @@ fun ActiveWorkoutScreen(
                 message = "Preparing workout session…"
             )
         } else {
+            var itemsList by remember(session.exercises) { mutableStateOf(session.exercises) }
+            var draggingId by remember { mutableStateOf<String?>(null) }
+            var dragAbsoluteOffsetY by remember { mutableFloatStateOf(0f) }
+            var initialItemIndex by remember { mutableIntStateOf(-1) }
+
+            val estimatedSlotHeightPx = 650f
+
+            val targetIndex = remember(draggingId, dragAbsoluteOffsetY, initialItemIndex, itemsList.size) {
+                if (draggingId == null || initialItemIndex == -1) -1
+                else {
+                    val rawShift = dragAbsoluteOffsetY / estimatedSlotHeightPx
+                    val direction = if (rawShift >= 0) 1 else -1
+                    val magnitude = abs(rawShift)
+                    val slotsShifted = if (magnitude >= 0.55f) {
+                        (1 + floor(magnitude - 0.55f)).toInt() * direction
+                    } else {
+                        0
+                    }
+                    (initialItemIndex + slotsShifted).coerceIn(0, itemsList.size - 1)
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -492,13 +470,34 @@ fun ActiveWorkoutScreen(
                         }
                     }
                 } else {
-                    items(session.exercises, key = { it.id }) { exercise ->
+                    items(itemsList, key = { it.id }) { exercise ->
+                        val isDragging = exercise.id == draggingId
+                        val itemIndex = itemsList.indexOfFirst { it.id == exercise.id }
+
+                        val rawTranslationY = if (isDragging) {
+                            dragAbsoluteOffsetY
+                        } else if (draggingId != null && initialItemIndex != -1 && targetIndex != -1) {
+                            when {
+                                initialItemIndex < targetIndex && itemIndex in (initialItemIndex + 1)..targetIndex -> -estimatedSlotHeightPx
+                                initialItemIndex > targetIndex && itemIndex in targetIndex until initialItemIndex -> estimatedSlotHeightPx
+                                else -> 0f
+                            }
+                        } else {
+                            0f
+                        }
+
+                        val animatedTranslationY by animateFloatAsState(
+                            targetValue = rawTranslationY,
+                            animationSpec = if (isDragging) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "cardTranslationY"
+                        )
+
                         ActiveExerciseCard(
                             exercise = exercise,
-                            restEnabled = restEnabled,
-                            restDuration = restDuration,
+                            isDragging = isDragging,
+                            translationY = animatedTranslationY,
                             onRestClick = {
-                                restExerciseName = exercise.exerciseName
+                                restExerciseTargetName = exercise.exerciseName
                                 showRestTimerSheet = true
                             },
                             onAddSet = { viewModel.addSet(exercise) },
@@ -506,6 +505,7 @@ fun ActiveWorkoutScreen(
                                 plateCalcTargetKg = target
                                 showPlateCalculator = true
                             },
+                            onRequestRemove = { exerciseToDelete = exercise },
                             onNoteChanged = { viewModel.updateExerciseNotes(exercise.id, it) },
                             onToggleSet = { set, weight, reps ->
                                 view.performHapticFeedback(
@@ -513,12 +513,30 @@ fun ActiveWorkoutScreen(
                                     else HapticFeedbackConstants.CLOCK_TICK
                                 )
                                 viewModel.toggleSetCompletion(set, weight, reps)
-                                if (!set.isCompleted && restEnabled && restDuration > 0) {
-                                    restRemaining = restDuration
-                                    restStartedAt = System.currentTimeMillis()
-                                    restRunning = true
-                                    restExerciseName = exercise.exerciseName
+                            },
+                            onUpdateSetValues = { set, weight, reps, setType ->
+                                viewModel.updateSetValues(set, weight, reps, setType)
+                            },
+                            onDragStart = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                draggingId = exercise.id
+                                initialItemIndex = itemsList.indexOfFirst { it.id == exercise.id }
+                                dragAbsoluteOffsetY = 0f
+                            },
+                            onDragMove = { dy ->
+                                dragAbsoluteOffsetY += dy
+                            },
+                            onDragEnd = {
+                                if (initialItemIndex != -1 && targetIndex != -1 && initialItemIndex != targetIndex) {
+                                    val mutable = itemsList.toMutableList()
+                                    val item = mutable.removeAt(initialItemIndex)
+                                    mutable.add(targetIndex, item)
+                                    itemsList = mutable
+                                    viewModel.reorderExercises(mutable)
                                 }
+                                draggingId = null
+                                dragAbsoluteOffsetY = 0f
+                                initialItemIndex = -1
                             }
                         )
                     }
@@ -563,50 +581,16 @@ fun ActiveWorkoutScreen(
 
     if (showClock) {
         ClockSheet(
-            swRunning = swRunning,
+            swRunning = timerState.swRunning,
             swElapsedMs = swElapsedMs,
-            onToggleStopwatch = {
-                if (swRunning) {
-                    swAccumulatedTime += System.currentTimeMillis() - swStartTime
-                    swRunning = false
-                } else {
-                    if (!timerRunning && timerRemaining == timerTargetSecs) {
-                        swStartTime = System.currentTimeMillis()
-                        swRunning = true
-                    }
-                }
-            },
-            onResetStopwatch = {
-                swRunning = false
-                swAccumulatedTime = 0L
-                swCurrentTime = 0L
-            },
-            timerRemaining = timerRemaining,
-            timerTargetSecs = timerTargetSecs,
-            timerRunning = timerRunning,
-            onSelectTimerSecs = { secs ->
-                if (!swRunning && swAccumulatedTime == 0L) {
-                    timerTargetSecs = secs
-                    timerRemaining = secs
-                    timerRunning = false
-                }
-            },
-            onToggleTimer = {
-                if (timerRunning) {
-                    timerRunning = false
-                } else {
-                    if (!swRunning && swAccumulatedTime == 0L) {
-                        if (timerRemaining <= 0) timerRemaining = timerTargetSecs
-                        timerStartedAt = System.currentTimeMillis() -
-                            ((timerTargetSecs - timerRemaining) * 1000L)
-                        timerRunning = true
-                    }
-                }
-            },
-            onResetTimer = {
-                timerRunning = false
-                timerRemaining = timerTargetSecs
-            },
+            onToggleStopwatch = { viewModel.toggleStopwatch() },
+            onResetStopwatch = { viewModel.resetStopwatch() },
+            timerRemaining = timerState.timerRemainingSecs,
+            timerTargetSecs = timerState.timerTargetSecs,
+            timerRunning = timerState.timerRunning,
+            onSelectTimerSecs = { secs -> viewModel.setTimerTarget(secs) },
+            onToggleTimer = { viewModel.toggleTimer() },
+            onResetTimer = { viewModel.resetTimer() },
             onDismiss = { showClock = false }
         )
     }
@@ -620,34 +604,41 @@ fun ActiveWorkoutScreen(
 
     if (showRestTimerSheet) {
         RestTimerSheet(
-            exerciseName = restExerciseName,
-            selectedDuration = restDuration,
-            remainingSeconds = restRemaining,
-            isRunning = restRunning,
-            onDurationSelected = {
-                restDuration = it
-                restEnabled = it > 0
-                restRemaining = it
-                restRunning = false
+            exerciseName = restExerciseTargetName.ifBlank { "Workout" },
+            selectedDuration = chosenRestDurationSecs,
+            remainingSeconds = timerState.restRemainingSecs,
+            isRunning = timerState.restRunning,
+            onDurationSelected = { secs ->
+                chosenRestDurationSecs = secs
+                viewModel.setRestDuration(secs)
             },
-            onToggle = {
-                if (restRunning) {
-                    restRunning = false
-                } else if (restDuration > 0) {
-                    if (restRemaining <= 0) restRemaining = restDuration
-                    restStartedAt = System.currentTimeMillis() -
-                        ((restDuration - restRemaining) * 1000L)
-                    restRunning = true
-                }
+            onStart = {
+                viewModel.startRestTimer(restExerciseTargetName.ifBlank { "Workout" }, chosenRestDurationSecs)
+                showRestTimerSheet = false
             },
+            onToggle = { viewModel.toggleRestTimerRunning() },
             onDone = { showRestTimerSheet = false }
+        )
+    }
+
+    exerciseToDelete?.let { target ->
+        RowexConfirmDialog(
+            title = "Remove ${target.exerciseName}?",
+            message = "Are you sure you want to remove this exercise and its logged sets from this workout?",
+            confirmLabel = "Remove",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.removeExercise(target.id)
+                exerciseToDelete = null
+            },
+            onDismiss = { exerciseToDelete = null }
         )
     }
 
     if (showEmptyWorkoutDialog && session != null) {
         AlertDialog(
             onDismissRequest = { showEmptyWorkoutDialog = false },
-            title = { Text("Empty Workout", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Log Workout", color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "You haven't completed any sets or exercises yet. Please complete at least one set with reps before saving, or discard this workout.",
@@ -728,27 +719,66 @@ private fun WorkoutMetric(label: String, value: String, accent: Boolean = false)
 @Composable
 private fun ActiveExerciseCard(
     exercise: WorkoutExercise,
-    restEnabled: Boolean,
-    restDuration: Int,
+    isDragging: Boolean = false,
+    translationY: Float = 0f,
+    modifier: Modifier = Modifier,
     onRestClick: () -> Unit,
     onAddSet: () -> Unit,
     onOpenPlateCalc: (Double) -> Unit,
+    onRequestRemove: () -> Unit,
     onNoteChanged: (String) -> Unit,
-    onToggleSet: (WorkoutSet, Double?, Int?) -> Unit
+    onToggleSet: (WorkoutSet, Double?, Int?) -> Unit,
+    onUpdateSetValues: (WorkoutSet, Double?, Int?, SetType) -> Unit,
+    onDragStart: () -> Unit = {},
+    onDragMove: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {}
 ) {
     var showNote by remember(exercise.id) { mutableStateOf(exercise.notes.isNotBlank()) }
+    var noteText by remember(exercise.id, exercise.notes) { mutableStateOf(exercise.notes) }
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     val isDumbbell = exercise.volumeMultiplier == 2 || exercise.exerciseName.contains("Dumbbell", ignoreCase = true)
     val kgColumnHeader = if (isDumbbell) "KG (each)" else "KG"
-
     val isCardio = exercise.trackingType.name.startsWith("CARDIO")
 
+    val scale by animateFloatAsState(
+        targetValue = if (isDragging) 1.04f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "dragScale"
+    )
+
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (isDragging) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "dragAlpha"
+    )
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .zIndex(if (isDragging) 10f else 0f)
+            .graphicsLayer {
+                this.translationY = translationY
+                scaleX = scale
+                scaleY = scale
+                alpha = cardAlpha
+                shadowElevation = if (isDragging) 16.dp.toPx() else 0f
+            }
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF1C1C1E))
+            .border(
+                BorderStroke(
+                    width = if (isDragging) 2.dp else 1.dp,
+                    color = if (isDragging) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
             .padding(16.dp)
     ) {
         Row(
@@ -779,7 +809,7 @@ private fun ActiveExerciseCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 Surface(
                     onClick = onRestClick,
                     shape = RoundedCornerShape(12.dp),
@@ -792,7 +822,7 @@ private fun ActiveExerciseCard(
                         Icon(Icons.Default.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = if (restEnabled) "${restDuration}s" else "Off",
+                            text = "Rest",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -823,7 +853,46 @@ private fun ActiveExerciseCard(
                                 onOpenPlateCalc(firstKg)
                             }
                         )
+                        DropdownMenuItem(
+                            text = { Text("Remove Exercise", color = Color(0xFFFF3B30)) },
+                            onClick = {
+                                showOverflowMenu = false
+                                onRequestRemove()
+                            }
+                        )
                     }
+                }
+
+                // Drag Handle Icon with detectDragGesturesAfterLongPress for smooth long-press drag
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .pointerInput(exercise.id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    onDragStart()
+                                },
+                                onDragEnd = {
+                                    onDragEnd()
+                                },
+                                onDragCancel = {
+                                    onDragEnd()
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    onDragMove(dragAmount.y)
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DragIndicator,
+                        contentDescription = "Reorder Exercise",
+                        tint = if (isDragging) Color(0xFF0A84FF) else Color(0xFF8E8E93),
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }
@@ -831,8 +900,11 @@ private fun ActiveExerciseCard(
         if (showNote) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = exercise.notes,
-                onValueChange = onNoteChanged,
+                value = noteText,
+                onValueChange = {
+                    noteText = it
+                    onNoteChanged(it)
+                },
                 placeholder = { Text("Add exercise note...", color = Color(0xFF636366)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -871,14 +943,14 @@ private fun ActiveExerciseCard(
                 exercise.sets.forEach { set ->
                     ActiveSetRow(
                         set = set,
-                        onToggle = { weight, reps -> onToggleSet(set, weight, reps) }
+                        onToggle = { weight, reps -> onToggleSet(set, weight, reps) },
+                        onUpdateValues = { weight, reps, setType -> onUpdateSetValues(set, weight, reps, setType) }
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Slim, compact #1B1E24 button for "+ Add Set"
             Surface(
                 onClick = onAddSet,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -892,7 +964,7 @@ private fun ActiveExerciseCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Set", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Add Set", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -974,15 +1046,16 @@ private fun SetHeader(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ActiveSetRow(
     set: WorkoutSet,
-    onToggle: (Double?, Int?) -> Unit
+    onToggle: (Double?, Int?) -> Unit,
+    onUpdateValues: (Double?, Int?, SetType) -> Unit
 ) {
-    var weightText by remember(set.id, set.weightKg) {
+    var weightText by remember(set.id) {
         mutableStateOf(set.weightKg?.let(::formatWeight).orEmpty())
     }
-    var repsText by remember(set.id, set.reps) {
+    var repsText by remember(set.id) {
         mutableStateOf(set.reps?.toString().orEmpty())
     }
-    var currentSetType by remember(set.id, set.setType) {
+    var currentSetType by remember(set.id) {
         mutableStateOf(set.setType)
     }
 
@@ -1026,6 +1099,7 @@ private fun ActiveSetRow(
                         SetType.DROP -> SetType.FAILURE
                         SetType.FAILURE -> SetType.WORKING
                     }
+                    onUpdateValues(weightText.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -1054,6 +1128,7 @@ private fun ActiveSetRow(
                     if (set.reps != null && repsText.isEmpty()) {
                         repsText = set.reps.toString()
                     }
+                    onUpdateValues(weightText.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -1071,7 +1146,10 @@ private fun ActiveSetRow(
             hint = "0",
             modifier = Modifier.weight(1f),
             keyboardType = KeyboardType.Decimal,
-            onValueChange = { weightText = it }
+            onValueChange = {
+                weightText = it
+                onUpdateValues(it.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
+            }
         )
 
         SetValueField(
@@ -1079,7 +1157,10 @@ private fun ActiveSetRow(
             hint = "0",
             modifier = Modifier.weight(1f),
             keyboardType = KeyboardType.Number,
-            onValueChange = { repsText = it }
+            onValueChange = {
+                repsText = it
+                onUpdateValues(weightText.toDoubleOrNull(), it.toIntOrNull(), currentSetType)
+            }
         )
 
         IconButton(
@@ -1174,7 +1255,7 @@ private fun SaveWorkoutScreen(
     onSave: (String, String) -> Unit
 ) {
     val defaultSmartTitle = remember(session) {
-        if (session.name == "Empty Workout" || session.name.isBlank()) {
+        if (session.name == "Empty Workout" || session.name == "Log Workout" || session.name.isBlank()) {
             generateSmartWorkoutName(session.exercises)
         } else {
             session.name
@@ -1355,57 +1436,272 @@ private fun WorkoutCompleteScreen(
     onDone: () -> Unit
 ) {
     val duration = formatElapsedTimer(session.startTimeEpochMs, session.endTimeEpochMs ?: nowMs)
-    Scaffold(
-        containerColor = Color(0xFF000000),
-        bottomBar = {
-            Button(
-                onClick = onDone,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp)
-            ) {
-                Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(28.dp))
-            Text("Good job!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(
-                "Workout saved",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFF8E8E93),
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            Spacer(Modifier.height(28.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = Color(0xFF1C1C1E),
-                border = BorderStroke(1.dp, Color(0xFF2C2C2E))
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(vertical = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color(0xFF000000),
+            bottomBar = {
+                Button(
+                    onClick = onDone,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp)
                 ) {
-                    Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(30.dp))
-                    SummaryMetric(duration, "Duration")
-                    SummaryMetric("${formatWeight(volumeKg)} kg", "Volume")
-                    SummaryMetric("$completedSets", "Sets")
-                    Spacer(Modifier.height(38.dp))
-                    Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF0A84FF))
+                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
-            Spacer(Modifier.height(22.dp))
-            Text(
-                "${session.exercises.size} exercises · $completedSets sets completed",
-                color = Color(0xFF8E8E93)
+        ) { padding ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(28.dp))
+                Text("Good job!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    "Workout saved",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF8E8E93),
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Spacer(Modifier.height(28.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = Color(0xFF1C1C1E),
+                    border = BorderStroke(1.dp, Color(0xFF2C2C2E))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(vertical = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(30.dp))
+                        SummaryMetric(duration, "Duration")
+                        SummaryMetric("${formatWeight(volumeKg)} kg", "Volume")
+                        SummaryMetric("$completedSets", "Sets")
+                        Spacer(Modifier.height(38.dp))
+                        Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    "${session.exercises.size} exercises · $completedSets sets completed",
+                    color = Color(0xFF8E8E93)
+                )
+            }
+        }
+
+        CelebratoryConfettiOverlay(
+            sessionId = session.id,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+private enum class ConfettiShape {
+    RECTANGLE,
+    CIRCLE,
+    RIBBON
+}
+
+private class ConfettiParticle(
+    val initialXRatio: Float,
+    val initialYPx: Float,
+    val vx: Float,
+    val vy: Float,
+    val sizePx: Float,
+    val color: Color,
+    val shape: ConfettiShape,
+    val rotationSpeed: Float,
+    val swaySpeed: Float,
+    val swayAmount: Float,
+    val maxLifeSecs: Float,
+    val delaySecs: Float
+) {
+    var x = 0f
+    var y = 0f
+    var currentVy = vy
+    var rotation = 0f
+    var flipAngle = 0f
+    var ageSecs = 0f
+    var alpha = 1f
+    var isAlive = true
+
+    fun update(dt: Float, gravity: Float, canvasWidth: Float, canvasHeight: Float) {
+        if (!isAlive) return
+        ageSecs += dt
+        if (ageSecs < delaySecs) return
+
+        val activeTime = ageSecs - delaySecs
+        currentVy += gravity * dt
+        y += currentVy * dt
+
+        val sway = kotlin.math.sin(activeTime * swaySpeed) * swayAmount
+        x += (vx + sway) * dt
+        if (canvasWidth > 0f) {
+            val currentX = initialXRatio * canvasWidth + x
+            val clampedX = currentX.coerceIn(-20f, canvasWidth + 20f)
+            x = clampedX - initialXRatio * canvasWidth
+        }
+
+        rotation += rotationSpeed * dt
+        flipAngle += (rotationSpeed * 1.5f) * dt
+
+        val totalActiveDuration = maxLifeSecs - delaySecs
+        val lifeRatio = if (totalActiveDuration > 0f) activeTime / totalActiveDuration else 1f
+        val currentPosY = initialYPx + y
+        val heightRatio = if (canvasHeight > 0f) currentPosY / canvasHeight else 0f
+
+        val lifeAlpha = (1f - ((lifeRatio - 0.7f) / 0.3f)).coerceIn(0f, 1f)
+        val heightAlpha = (1f - ((heightRatio - 0.75f) / 0.25f)).coerceIn(0f, 1f)
+
+        alpha = minOf(lifeAlpha, heightAlpha)
+
+        if (activeTime >= totalActiveDuration || currentPosY > canvasHeight + 60f || alpha <= 0f) {
+            isAlive = false
+        }
+    }
+}
+
+@Composable
+private fun CelebratoryConfettiOverlay(
+    sessionId: String,
+    modifier: Modifier = Modifier
+) {
+    var hasPlayedConfetti by rememberSaveable(sessionId) { mutableStateOf(false) }
+    if (hasPlayedConfetti) return
+
+    var isAnimating by remember { mutableStateOf(true) }
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+
+    LaunchedEffect(sessionId) {
+        try {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        } catch (_: Exception) {}
+    }
+
+    if (!isAnimating) return
+
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+
+    val particles = remember(density) {
+        val palette = listOf(
+            Color(0xFF0A84FF), // Primary Blue
+            Color(0xFF38BDF8), // Cyan / Light Blue
+            Color(0xFFFFD60A), // Gold / Yellow
+            Color(0xFF22C55E), // Vibrant Green
+            Color(0xFFBF5AF2), // Purple
+            Color(0xFFFF9F0A), // Orange
+            Color(0xFFFF375F), // Pink
+            Color(0xFFA3E635)  // Electric Lime
+        )
+        val shapes = ConfettiShape.entries
+        val random = java.util.Random()
+
+        List(100) {
+            val shape = shapes[random.nextInt(shapes.size)]
+            val baseDp = when (shape) {
+                ConfettiShape.CIRCLE -> random.nextFloat() * 6f + 8f
+                ConfettiShape.RECTANGLE -> random.nextFloat() * 8f + 10f
+                ConfettiShape.RIBBON -> random.nextFloat() * 10f + 12f
+            }
+            val sizePx = with(density) { baseDp.dp.toPx() }
+            ConfettiParticle(
+                initialXRatio = random.nextFloat(),
+                initialYPx = -random.nextFloat() * 100f - 10f,
+                vx = (random.nextFloat() - 0.5f) * 220f,
+                vy = random.nextFloat() * 200f + 150f,
+                sizePx = sizePx,
+                color = palette[random.nextInt(palette.size)],
+                shape = shape,
+                rotationSpeed = (random.nextFloat() - 0.5f) * 540f,
+                swaySpeed = random.nextFloat() * 6f + 3f,
+                swayAmount = random.nextFloat() * 50f + 25f,
+                maxLifeSecs = random.nextFloat() * 1.0f + 2.5f,
+                delaySecs = random.nextFloat() * 0.4f
             )
+        }
+    }
+
+    LaunchedEffect(isAnimating) {
+        if (isAnimating) {
+            var lastTimeNanos = 0L
+            var allFinished = false
+            while (!allFinished) {
+                withFrameNanos { frameTimeNanos ->
+                    if (lastTimeNanos != 0L) {
+                        val dt = ((frameTimeNanos - lastTimeNanos) / 1_000_000_000f).coerceAtMost(0.05f)
+                        var activeCount = 0
+                        for (p in particles) {
+                            p.update(
+                                dt = dt,
+                                gravity = 450f,
+                                canvasWidth = screenWidthPx,
+                                canvasHeight = screenHeightPx
+                            )
+                            if (p.isAlive) activeCount++
+                        }
+                        if (activeCount == 0) {
+                            allFinished = true
+                        }
+                    }
+                    lastTimeNanos = frameTimeNanos
+                }
+            }
+            hasPlayedConfetti = true
+            isAnimating = false
+        }
+    }
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val width = size.width
+
+        for (p in particles) {
+            if (!p.isAlive || p.ageSecs < p.delaySecs) continue
+
+            val posX = p.initialXRatio * width + p.x
+            val posY = p.initialYPx + p.y
+
+            val pAlpha = p.alpha.coerceIn(0f, 1f)
+            if (pAlpha <= 0f) continue
+
+            val drawColor = p.color.copy(alpha = p.color.alpha * pAlpha)
+            val flipScaleY = kotlin.math.cos(Math.toRadians(p.flipAngle.toDouble())).toFloat()
+
+            withTransform({
+                translate(left = posX, top = posY)
+                rotate(degrees = p.rotation)
+                scale(scaleX = 1f, scaleY = flipScaleY)
+            }) {
+                when (p.shape) {
+                    ConfettiShape.CIRCLE -> {
+                        drawCircle(
+                            color = drawColor,
+                            radius = p.sizePx / 2f
+                        )
+                    }
+                    ConfettiShape.RECTANGLE -> {
+                        drawRect(
+                            color = drawColor,
+                            topLeft = Offset(-p.sizePx / 2f, -p.sizePx / 2f),
+                            size = Size(p.sizePx, p.sizePx * 0.7f)
+                        )
+                    }
+                    ConfettiShape.RIBBON -> {
+                        drawRoundRect(
+                            color = drawColor,
+                            topLeft = Offset(-p.sizePx / 2f, -p.sizePx * 0.25f),
+                            size = Size(p.sizePx * 1.6f, p.sizePx * 0.5f),
+                            cornerRadius = CornerRadius(p.sizePx * 0.2f, p.sizePx * 0.2f)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1426,6 +1722,7 @@ private fun RestTimerSheet(
     remainingSeconds: Int,
     isRunning: Boolean,
     onDurationSelected: (Int) -> Unit,
+    onStart: () -> Unit,
     onToggle: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -1445,7 +1742,7 @@ private fun RestTimerSheet(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "${remainingSeconds / 60}:${String.format(Locale.US, "%02d", remainingSeconds % 60)}",
+                text = if (isRunning) "${remainingSeconds / 60}:${String.format(Locale.US, "%02d", remainingSeconds % 60)}" else "${selectedDuration / 60}:${String.format(Locale.US, "%02d", selectedDuration % 60)}",
                 style = RowexNumericTextStyles.HeroMetric,
                 fontSize = 48.sp,
                 color = Color.White
@@ -1462,11 +1759,23 @@ private fun RestTimerSheet(
             }
             Spacer(Modifier.height(24.dp))
             Button(
-                onClick = onToggle,
+                onClick = {
+                    if (isRunning) {
+                        onToggle()
+                    } else {
+                        onStart()
+                    }
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
-                Text(if (isRunning) "Pause" else "Start", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isRunning) "Pause Rest Timer" else "Start Rest Timer (${selectedDuration}s)",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
             }
             Spacer(Modifier.height(20.dp))
         }
