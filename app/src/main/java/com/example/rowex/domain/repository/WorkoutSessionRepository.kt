@@ -18,5 +18,7 @@ interface WorkoutSessionRepository {
     suspend fun updateExerciseNotes(exerciseId: String, notes: String)
     suspend fun updateSessionDetails(sessionId: String, name: String, notes: String)
     suspend fun updateSessionStatus(sessionId: String, status: SessionStatus)
+    suspend fun reorderExercises(exercises: List<WorkoutExercise>)
+    suspend fun removeExercise(exerciseId: String)
     suspend fun deleteSession(sessionId: String)
 }

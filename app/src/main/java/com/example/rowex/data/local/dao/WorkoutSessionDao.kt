@@ -48,8 +48,14 @@ interface WorkoutSessionDao {
     @Update
     suspend fun updateExercise(exercise: WorkoutExerciseEntity)
 
+    @Query("UPDATE workout_exercises SET orderIndex = :orderIndex WHERE id = :exerciseId")
+    suspend fun updateExerciseOrderIndex(exerciseId: String, orderIndex: Int)
+
     @Update
     suspend fun updateSession(session: WorkoutSessionEntity)
+
+    @Query("DELETE FROM workout_exercises WHERE id = :workoutExerciseId")
+    suspend fun deleteExercise(workoutExerciseId: String)
 
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)

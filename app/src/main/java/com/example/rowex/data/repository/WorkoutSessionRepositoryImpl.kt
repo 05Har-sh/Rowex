@@ -112,6 +112,15 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
             notes = set.notes
         )
         sessionDao.updateSet(setEntity)
+
+        // Touch parent session so flows observing getAllSessions() emit instantly
+        val exercise = sessionDao.getExerciseById(set.workoutExerciseId)
+        if (exercise != null) {
+            val session = sessionDao.getSessionById(exercise.sessionId)
+            if (session != null) {
+                sessionDao.updateSession(session)
+            }
+        }
     }
 
     override suspend fun updateSessionStatus(sessionId: String, status: SessionStatus) {
@@ -131,6 +140,16 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
     override suspend fun updateSessionDetails(sessionId: String, name: String, notes: String) {
         val session = sessionDao.getSessionById(sessionId) ?: return
         sessionDao.updateSession(session.copy(name = name, notes = notes))
+    }
+
+    override suspend fun reorderExercises(exercises: List<WorkoutExercise>) {
+        exercises.forEachIndexed { index, exercise ->
+            sessionDao.updateExerciseOrderIndex(exercise.id, index)
+        }
+    }
+
+    override suspend fun removeExercise(exerciseId: String) {
+        sessionDao.deleteExercise(exerciseId)
     }
 
     override suspend fun deleteSession(sessionId: String) {
