@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,12 +52,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rowex.R
 import com.example.rowex.domain.model.WorkoutPlan
+import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexBadge
-import com.example.rowex.ui.components.RowexCard
 import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.RowexSectionHeader
-import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
+import com.example.rowex.ui.theme.RowexOnAccent
 
 data class StarterTemplate(
     val title: String,
@@ -75,7 +78,6 @@ fun WorkoutPlansScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
-    val spacing = RowexThemeTokens.spacing
     var planToDelete by remember { mutableStateOf<WorkoutPlan?>(null) }
 
     val starterTemplates = remember {
@@ -88,18 +90,19 @@ fun WorkoutPlansScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color(0xFF111111)
                 ),
                 title = {
                     Column {
                         Text(
                             text = "Workouts",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
                     }
                 }
@@ -117,12 +120,12 @@ fun WorkoutPlansScreen(
                     .fillMaxSize()
                     .padding(padding),
                 contentPadding = PaddingValues(
-                    start = spacing.lg,
-                    end = spacing.lg,
-                    top = spacing.sm,
-                    bottom = spacing.xl
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 120.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(spacing.lg)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Prominent Vibrant Primary CTA for "+ Start Empty Workout"
                 item {
@@ -134,13 +137,13 @@ fun WorkoutPlansScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = MaterialTheme.shapes.medium
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = RowexOnAccent,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -148,23 +151,29 @@ fun WorkoutPlansScreen(
                             text = "Start Empty Workout",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = RowexOnAccent
                         )
                     }
                 }
 
                 item { RowexSectionHeader(title = "Routines") }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // New Routine Card: Secondary Pink #F5D5FF
                         RoutineActionCardWithPlus(
                             title = "New Routine",
                             onClick = onCreateNewPlan,
+                            containerColor = Color(0xFFFFFFFF), // Secondary Pink #F5D5FF
+                            contentColor = Color(0xFF111111),
                             modifier = Modifier.weight(1f)
                         )
+                        // Explore Exercises Card: Apricot #FFC699
                         RoutineActionCardWithPainter(
                             title = "Explore Exercises",
                             painter = painterResource(id = R.drawable.ic_explore_exercises),
                             onClick = onCreateNewPlan,
+                            containerColor = Color(0xFFFFC699), // Apricot #FFC699
+                            contentColor = Color(0xFF111111),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -236,7 +245,7 @@ private fun StarterTemplateCard(
     template: StarterTemplate,
     onStart: () -> Unit
 ) {
-    RowexCard(onClick = onStart) {
+    GlassCard(onClick = onStart) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,23 +262,23 @@ private fun StarterTemplateCard(
                 Text(
                     text = template.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E8E93)
+                    color = RowexMuted
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Button(
                 onClick = onStart,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E)),
-                shape = MaterialTheme.shapes.small
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50)
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = null,
-                    tint = Color(0xFF0789F9),
+                    tint = RowexOnAccent,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Start", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Start", color = RowexOnAccent, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -279,13 +288,15 @@ private fun StarterTemplateCard(
 private fun RoutineActionCardWithPlus(
     title: String,
     onClick: () -> Unit,
+    containerColor: Color = Color(0xFFF5D5FF),
+    contentColor: Color = Color(0xFF111111),
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(104.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = Color(0xFF1C1C1E)
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        modifier = modifier.height(104.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -295,7 +306,7 @@ private fun RoutineActionCardWithPlus(
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                tint = Color.White,
+                tint = contentColor,
                 modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -303,7 +314,7 @@ private fun RoutineActionCardWithPlus(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = contentColor
             )
         }
     }
@@ -314,13 +325,15 @@ private fun RoutineActionCardWithPainter(
     title: String,
     painter: Painter,
     onClick: () -> Unit,
+    containerColor: Color = Color(0xFFFFC699),
+    contentColor: Color = Color(0xFF111111),
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(104.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = Color(0xFF1C1C1E)
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        modifier = modifier.height(104.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -330,7 +343,7 @@ private fun RoutineActionCardWithPainter(
             Icon(
                 painter = painter,
                 contentDescription = null,
-                tint = Color.White,
+                tint = contentColor,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -338,7 +351,7 @@ private fun RoutineActionCardWithPainter(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = contentColor
             )
         }
     }
@@ -351,7 +364,7 @@ private fun WorkoutPlanCard(
     onDuplicate: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
-    RowexCard {
+    GlassCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -361,6 +374,7 @@ private fun WorkoutPlanCard(
                 Text(
                     text = plan.name,
                     style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -369,7 +383,7 @@ private fun WorkoutPlanCard(
                     Text(
                         text = plan.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = RowexMuted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -378,8 +392,8 @@ private fun WorkoutPlanCard(
             Spacer(modifier = Modifier.width(8.dp))
             RowexBadge(
                 text = "${plan.exercises.size} exercises",
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                containerColor = Color(0x33D8FF9C),
+                contentColor = RowexAccent
             )
         }
 
@@ -389,7 +403,7 @@ private fun WorkoutPlanCard(
                 Text(
                     text = "• ${ex.exerciseName} (${ex.targetSets} × ${ex.targetRepsMin}-${ex.targetRepsMax})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = RowexMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -398,14 +412,14 @@ private fun WorkoutPlanCard(
                 Text(
                     text = "+ ${plan.exercises.size - 3} more",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = RowexAccent,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = RowexThemeTokens.colors.subtleDivider)
+        HorizontalDivider(color = RowexBorder)
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(
@@ -421,10 +435,11 @@ private fun WorkoutPlanCard(
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
                         contentDescription = null,
+                        tint = RowexMuted,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Duplicate")
+                    Text("Duplicate", color = RowexMuted)
                 }
                 IconButton(
                     onClick = onRequestDelete,
@@ -433,7 +448,7 @@ private fun WorkoutPlanCard(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete ${plan.name}",
-                        tint = MaterialTheme.colorScheme.error
+                        tint = Color(0xFFFF3B30)
                     )
                 }
             }
@@ -441,15 +456,18 @@ private fun WorkoutPlanCard(
             Button(
                 onClick = onStart,
                 modifier = Modifier.heightIn(min = 44.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = null,
+                    tint = RowexOnAccent,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Start")
+                Text("Start", color = RowexOnAccent, fontWeight = FontWeight.Bold)
             }
         }
     }

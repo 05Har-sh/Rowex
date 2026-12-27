@@ -1,10 +1,13 @@
 package com.example.rowex.ui.active
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -41,6 +43,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexField
+import com.example.rowex.ui.theme.RowexMuted
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,7 +78,8 @@ fun PlateCalculatorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1C1C1E)
+        containerColor = RowexSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
@@ -91,8 +100,9 @@ fun PlateCalculatorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF2C2C2E)
+                shape = RoundedCornerShape(50),
+                color = RowexField,
+                border = BorderStroke(1.dp, RowexBorder)
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -110,7 +120,7 @@ fun PlateCalculatorSheet(
                         ),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        cursorBrush = SolidColor(Color(0xFF0A84FF)),
+                        cursorBrush = SolidColor(RowexAccent),
                         decorationBox = { innerTextField ->
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -120,7 +130,7 @@ fun PlateCalculatorSheet(
                                     Text(
                                         text = "Target Weight (KG)",
                                         style = TextStyle(
-                                            color = Color(0xFF636366),
+                                            color = RowexMuted,
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             textAlign = TextAlign.Center,
@@ -137,23 +147,38 @@ fun PlateCalculatorSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            Text("Barbell Weight", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("Barbell Weight", color = RowexMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 listOf(20.0 to "20 kg (Olympic)", 15.0 to "15 kg (Women)", 10.0 to "10 kg (EZ-Bar)").forEach { (w, label) ->
-                    FilterChip(
-                        selected = barWeightKg == w,
-                        onClick = { barWeightKg = w },
-                        label = { Text(label) }
-                    )
+                    val isSelected = barWeightKg == w
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isSelected) RowexAccent else RowexField)
+                            .border(1.dp, if (isSelected) RowexAccent else RowexBorder, RoundedCornerShape(50))
+                            .clickable { barWeightKg = w }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSelected) RowexOnAccent else Color.White
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(24.dp))
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF2C2C2E),
+                shape = RoundedCornerShape(24.dp),
+                color = RowexField,
+                border = BorderStroke(1.dp, RowexBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -162,7 +187,7 @@ fun PlateCalculatorSheet(
                 ) {
                     Text(
                         text = "EACH SIDE NEEDED",
-                        color = Color(0xFF8E8E93),
+                        color = RowexMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -171,7 +196,7 @@ fun PlateCalculatorSheet(
                         text = "${String.format(Locale.US, "%.1f", weightPerSide)} kg",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0A84FF)
+                        color = RowexAccent
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -179,18 +204,18 @@ fun PlateCalculatorSheet(
                     if (platesPerSide.isEmpty()) {
                         Text("Just the bar!", color = Color.White, fontSize = 15.sp)
                     } else {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             platesPerSide.forEach { p ->
-                                val (pColor, pSize) = when (p) {
-                                    25.0 -> Color(0xFFEF4444) to 38.dp
-                                    20.0 -> Color(0xFF3B82F6) to 34.dp
-                                    15.0 -> Color(0xFFEAB308) to 30.dp
-                                    10.0 -> Color(0xFF22C55E) to 26.dp
-                                    5.0 -> Color(0xFFF97316) to 22.dp
-                                    else -> Color(0xFF9CA3AF) to 18.dp
+                                val (pColor, pTextColor, pSize) = when (p) {
+                                    25.0 -> Triple(Color(0xFFEF4444), Color.White, 38.dp)
+                                    20.0 -> Triple(Color(0xFF3B82F6), Color.White, 34.dp)
+                                    15.0 -> Triple(Color(0xFFEAB308), Color(0xFF111111), 30.dp)
+                                    10.0 -> Triple(Color(0xFF22C55E), Color(0xFF111111), 26.dp)
+                                    5.0 -> Triple(Color(0xFFF97316), Color.White, 22.dp)
+                                    else -> Triple(Color(0xFF9CA3AF), Color(0xFF111111), 18.dp)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -203,7 +228,7 @@ fun PlateCalculatorSheet(
                                         text = if (p % 1.0 == 0.0) "${p.toInt()}" else "$p",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = pTextColor
                                     )
                                 }
                             }
@@ -216,11 +241,14 @@ fun PlateCalculatorSheet(
 
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RowexAccent,
+                    contentColor = RowexOnAccent
+                ),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Text("Got It", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Got It", color = RowexOnAccent, fontWeight = FontWeight.Bold)
             }
         }
     }

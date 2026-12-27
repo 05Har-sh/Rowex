@@ -2,7 +2,6 @@ package com.example.rowex.ui.theme
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -97,30 +96,30 @@ data class RowexExtendedColors(
 )
 
 private val LightExtendedColors = RowexExtendedColors(
-    completedSetSurface = Color(0xFFEAF9F2),
-    completedSetBorder = Color(0xFF7FD9B4),
+    completedSetSurface = Color(0x1AD8FF9C),
+    completedSetBorder = RowexAccent,
     prAccent = LightTertiary,
     prContainer = LightTertiaryContainer,
     onPrContainer = LightOnTertiaryContainer,
-    chartVolume = LightSecondary,
+    chartVolume = RowexAccent,
     chartStrength = LightPrimary,
     chartGrid = Color(0xFFE2E8F0),
     subtleDivider = LightOutlineVariant
 )
 
 private val DarkExtendedColors = RowexExtendedColors(
-    completedSetSurface = Color(0xFF143900),
-    completedSetBorder = Color(0xFF3E9F20),
+    completedSetSurface = Color(0x33D8FF9C),
+    completedSetBorder = RowexAccent,
     prAccent = DarkTertiary,
     prContainer = DarkTertiaryContainer,
     onPrContainer = DarkOnTertiaryContainer,
-    chartVolume = DarkSecondary,
-    chartStrength = DarkPrimary,
-    chartGrid = Color(0xFF1E293B),
-    subtleDivider = DarkOutlineVariant
+    chartVolume = RowexAccent,
+    chartStrength = PureWhite,
+    chartGrid = RowexBorder,
+    subtleDivider = RowexBorder
 )
 
-val LocalRowexColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalRowexColors = staticCompositionLocalOf { DarkExtendedColors }
 
 object RowexThemeTokens {
     val colors: RowexExtendedColors

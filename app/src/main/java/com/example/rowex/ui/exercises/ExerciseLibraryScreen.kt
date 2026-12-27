@@ -1,10 +1,9 @@
 package com.example.rowex.ui.exercises
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,14 +28,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,8 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,10 +66,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rowex.domain.model.Exercise
+import com.example.rowex.ui.components.GlassCard
+import com.example.rowex.ui.components.LimeFilterChip
 import com.example.rowex.ui.components.RowexBadge
-import com.example.rowex.ui.components.RowexEmptyState
 import com.example.rowex.ui.components.RowexLoadingState
-import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.utils.formatPlural
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,7 +87,6 @@ fun ExerciseLibraryScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
-    val spacing = RowexThemeTokens.spacing
 
     var showMuscleSheet by remember { mutableStateOf(false) }
     var showEquipmentSheet by remember { mutableStateOf(false) }
@@ -102,11 +103,11 @@ fun ExerciseLibraryScreen(
     val isAnyFilterActive = state.favoritesOnly || activeMuscle != null || activeEquipment != null || state.searchQuery.isNotEmpty()
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF000000)
+                    containerColor = Color(0xFF111111)
                 ),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -128,20 +129,20 @@ fun ExerciseLibraryScreen(
                         Text(
                             text = formatPlural(state.exercises.size, "exercise", "exercises"),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF8E8E93)
+                            color = RowexMuted
                         )
                     }
                 },
                 actions = {
                     Button(
                         onClick = { showCreateCustomSheet = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        shape = MaterialTheme.shapes.medium
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(50)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, tint = RowexOnAccent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Custom", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Custom", color = RowexOnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -160,40 +161,40 @@ fun ExerciseLibraryScreen(
                 OutlinedTextField(
                     value = state.searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
-                    placeholder = { Text("Search exercises or muscle groups…", color = Color(0xFF636366)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93)) },
+                    placeholder = { Text("Search exercises or muscle groups…", color = Color(0x66FFFFFF)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = RowexMuted) },
                     trailingIcon = {
                         if (state.searchQuery.isNotEmpty()) {
                             IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color(0xFF8E8E93))
+                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = RowexMuted)
                             }
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFF1C1C1E),
-                        unfocusedContainerColor = Color(0xFF1C1C1E),
-                        focusedBorderColor = Color(0xFF0A84FF),
-                        unfocusedBorderColor = Color(0xFF2C2C2E),
+                        focusedContainerColor = RowexSurface,
+                        unfocusedContainerColor = RowexSurface,
+                        focusedBorderColor = RowexAccent,
+                        unfocusedBorderColor = RowexBorder,
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = spacing.lg),
-                    shape = MaterialTheme.shapes.medium,
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(50),
                     singleLine = true
                 )
 
-                // Fixed, Non-Scrolling Filter Row (Favorites + Muscle Group Pill + Equipment Pill)
+                // Filter Row (Favorites + Muscle Group Pill + Equipment Pill)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = spacing.lg),
+                        .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Favorites Toggle Chip
-                    FilterChip(
+                    LimeFilterChip(
                         selected = state.favoritesOnly,
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -203,29 +204,29 @@ fun ExerciseLibraryScreen(
                             Icon(
                                 imageVector = if (state.favoritesOnly) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = null,
-                                tint = if (state.favoritesOnly) Color(0xFFFF3B30) else Color(0xFF8E8E93),
+                                tint = if (state.favoritesOnly) RowexOnAccent else RowexMuted,
                                 modifier = Modifier.size(16.dp)
                             )
                         },
                         label = { Text("Favorites") }
                     )
 
-                    // Muscle Group Pill (Opens Bottom Sheet Grid)
+                    // Muscle Group Pill
                     Surface(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             showMuscleSheet = true
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (activeMuscle != null) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
+                        shape = RoundedCornerShape(50),
+                        color = if (activeMuscle != null) Color(0x33D8FF9C) else RowexSurface,
                         border = BorderStroke(
-                            width = if (activeMuscle != null) 1.5.dp else 1.dp,
-                            color = if (activeMuscle != null) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
+                            width = 1.dp,
+                            color = if (activeMuscle != null) RowexAccent else RowexBorder
                         ),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -233,7 +234,7 @@ fun ExerciseLibraryScreen(
                                 text = activeMuscle ?: "All Muscles",
                                 fontSize = 13.sp,
                                 fontWeight = if (activeMuscle != null) FontWeight.Bold else FontWeight.Medium,
-                                color = if (activeMuscle != null) Color(0xFF0A84FF) else Color.White,
+                                color = if (activeMuscle != null) RowexAccent else Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -242,7 +243,7 @@ fun ExerciseLibraryScreen(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear Muscle Filter",
-                                    tint = Color(0xFF0A84FF),
+                                    tint = RowexAccent,
                                     modifier = Modifier
                                         .size(16.dp)
                                         .clickable {
@@ -253,29 +254,29 @@ fun ExerciseLibraryScreen(
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = Color(0xFF8E8E93),
+                                    tint = RowexMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
 
-                    // Equipment Pill (Opens Bottom Sheet Grid)
+                    // Equipment Pill
                     Surface(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             showEquipmentSheet = true
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (activeEquipment != null) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
+                        shape = RoundedCornerShape(50),
+                        color = if (activeEquipment != null) Color(0x33D8FF9C) else RowexSurface,
                         border = BorderStroke(
-                            width = if (activeEquipment != null) 1.5.dp else 1.dp,
-                            color = if (activeEquipment != null) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
+                            width = 1.dp,
+                            color = if (activeEquipment != null) RowexAccent else RowexBorder
                         ),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -283,7 +284,7 @@ fun ExerciseLibraryScreen(
                                 text = activeEquipment ?: "All Equipment",
                                 fontSize = 13.sp,
                                 fontWeight = if (activeEquipment != null) FontWeight.Bold else FontWeight.Medium,
-                                color = if (activeEquipment != null) Color(0xFF0A84FF) else Color.White,
+                                color = if (activeEquipment != null) RowexAccent else Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -292,7 +293,7 @@ fun ExerciseLibraryScreen(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear Equipment Filter",
-                                    tint = Color(0xFF0A84FF),
+                                    tint = RowexAccent,
                                     modifier = Modifier
                                         .size(16.dp)
                                         .clickable {
@@ -303,7 +304,7 @@ fun ExerciseLibraryScreen(
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = Color(0xFF8E8E93),
+                                    tint = RowexMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -330,16 +331,17 @@ fun ExerciseLibraryScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = if (isAnyFilterActive) "Try resetting your active filters or create a custom exercise." else "No exercises match your search query.",
-                                    color = Color(0xFF8E8E93),
+                                    color = RowexMuted,
                                     fontSize = 14.sp,
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(Modifier.height(16.dp))
                                 Button(
                                     onClick = viewModel::resetAllFilters,
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
+                                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                                    shape = RoundedCornerShape(50)
                                 ) {
-                                    Text("Reset Filters", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Reset Filters", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -349,9 +351,10 @@ fun ExerciseLibraryScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = spacing.lg,
-                                end = spacing.lg,
-                                bottom = if (selectionMode) 88.dp else spacing.xl
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 120.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -385,19 +388,18 @@ fun ExerciseLibraryScreen(
             if (selectionMode && selectedIds.isNotEmpty()) {
                 Button(
                     onClick = ::finishSelection,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = spacing.lg, vertical = spacing.md)
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
                         .height(54.dp)
                 ) {
                     Text(
                         "Add ${formatPlural(selectedIds.size, "Exercise", "Exercises")}",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -408,7 +410,8 @@ fun ExerciseLibraryScreen(
     if (showMuscleSheet) {
         ModalBottomSheet(
             onDismissRequest = { showMuscleSheet = false },
-            containerColor = Color(0xFF1C1C1E)
+            containerColor = RowexSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -427,14 +430,13 @@ fun ExerciseLibraryScreen(
                             viewModel.resetAllFilters()
                             showMuscleSheet = false
                         }) {
-                            Text("Reset All", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                            Text("Reset All", color = RowexAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF2C2C2E))
+                HorizontalDivider(color = RowexBorder)
 
-                // 2-Column Grid
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     viewModel.muscleCategories.chunked(2).forEach { rowItems ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -453,11 +455,11 @@ fun ExerciseLibraryScreen(
                                         }
                                     },
                                     enabled = count > 0 || cat == "All Muscles",
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF2C2C2E),
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) Color(0x33D8FF9C) else RowexBorder,
                                     border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF3A3A3C)
+                                        width = 1.dp,
+                                        color = if (isSelected) RowexAccent else RowexBorder
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
@@ -472,7 +474,7 @@ fun ExerciseLibraryScreen(
                                             text = displayName,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) Color(0xFF0A84FF) else Color.White,
+                                            color = if (isSelected) RowexAccent else Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -480,7 +482,7 @@ fun ExerciseLibraryScreen(
                                         Text(
                                             text = "($count)",
                                             fontSize = 12.sp,
-                                            color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
+                                            color = if (isSelected) RowexAccent else RowexMuted
                                         )
                                     }
                                 }
@@ -499,7 +501,8 @@ fun ExerciseLibraryScreen(
     if (showEquipmentSheet) {
         ModalBottomSheet(
             onDismissRequest = { showEquipmentSheet = false },
-            containerColor = Color(0xFF1C1C1E)
+            containerColor = RowexSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -518,14 +521,13 @@ fun ExerciseLibraryScreen(
                             viewModel.resetAllFilters()
                             showEquipmentSheet = false
                         }) {
-                            Text("Reset All", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                            Text("Reset All", color = RowexAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF2C2C2E))
+                HorizontalDivider(color = RowexBorder)
 
-                // 2-Column Grid
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     viewModel.equipmentCategories.chunked(2).forEach { rowItems ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -544,11 +546,11 @@ fun ExerciseLibraryScreen(
                                         }
                                     },
                                     enabled = count > 0 || cat == "All Equipment",
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF2C2C2E),
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) Color(0x33D8FF9C) else RowexBorder,
                                     border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF3A3A3C)
+                                        width = 1.dp,
+                                        color = if (isSelected) RowexAccent else RowexBorder
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
@@ -563,7 +565,7 @@ fun ExerciseLibraryScreen(
                                             text = displayName,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) Color(0xFF0A84FF) else Color.White,
+                                            color = if (isSelected) RowexAccent else Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -571,7 +573,7 @@ fun ExerciseLibraryScreen(
                                         Text(
                                             text = "($count)",
                                             fontSize = 12.sp,
-                                            color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
+                                            color = if (isSelected) RowexAccent else RowexMuted
                                         )
                                     }
                                 }
@@ -599,7 +601,6 @@ fun ExerciseLibraryScreen(
         ExerciseDetailSheet(
             exercise = exercise,
             onToggleFavorite = {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 viewModel.toggleFavorite(exercise.id, exercise.isFavorite)
             },
             onDismiss = { selectedExerciseForDetail = null }
@@ -616,29 +617,12 @@ private fun ExerciseCard(
     onOpenDetail: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
-    val favScale by animateFloatAsState(
-        targetValue = if (exercise.isFavorite) 1.12f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "favScale"
-    )
-
-    Surface(
+    GlassCard(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
-        ),
-        modifier = Modifier.fillMaxWidth()
+        borderColor = if (selected) RowexAccent else RowexBorder
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -651,60 +635,59 @@ private fun ExerciseCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RowexBadge(
                         text = exercise.primaryMuscleGroup.displayName,
-                        containerColor = Color(0xFF2C2C2E),
-                        contentColor = Color.White
+                        containerColor = RowexBorder,
+                        contentColor = RowexMuted
                     )
                     RowexBadge(
                         text = exercise.equipment.displayName,
-                        containerColor = Color(0xFF2C2C2E),
-                        contentColor = Color(0xFF8E8E93)
+                        containerColor = RowexBorder,
+                        contentColor = RowexMuted
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(onClick = onOpenDetail, modifier = Modifier.size(36.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenDetail) {
                     Icon(
                         imageVector = Icons.Default.Info,
-                        contentDescription = "Details",
-                        tint = Color(0xFF8E8E93),
+                        contentDescription = "Exercise Details",
+                        tint = RowexMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .graphicsLayer {
-                            scaleX = favScale
-                            scaleY = favScale
-                        }
-                ) {
+                IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (exercise.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Favorite",
-                        tint = if (exercise.isFavorite) Color(0xFFFF3B30) else Color(0xFF636366),
+                        tint = if (exercise.isFavorite) RowexAccent else RowexMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
                 if (selectionMode) {
-                    Icon(
-                        imageVector = if (selected) Icons.Default.Check else Icons.Default.Add,
-                        contentDescription = if (selected) "Selected" else "Add",
-                        modifier = Modifier.size(24.dp),
-                        tint = if (selected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) RowexAccent else RowexBorder)
+                            .border(1.dp, if (selected) RowexAccent else RowexBorder, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = RowexOnAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -8,7 +8,7 @@
 
 | Home | Workouts | Live logging | Exercises | Plate calculator |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="app/screenshots/home.jpeg" width="160" alt="Home dashboard"> | <img src="app/screenshots/workouts.jpeg" width="160" alt="Workouts screen"> | <img src="app/screenshots/log-workout.jpeg" width="160" alt="Logging a workout"> | <img src="app/screenshots/exercises.jpeg" width="160" alt="Exercise library"> | <img src="app/screenshots/plate-calculator.jpeg" width="160" alt="Plate calculator"> |
+| <img src="app/screenshots/home.jpeg" width="110" alt="Home dashboard"> | <img src="app/screenshots/workouts.jpeg" width="110" alt="Workouts screen"> | <img src="app/screenshots/log-workout.jpeg" width="110" alt="Logging a workout"> | <img src="app/screenshots/exercises.jpeg" width="110" alt="Exercise library"> | <img src="app/screenshots/plate-calculator.jpeg" width="110" alt="Plate calculator"> |
 
 ## Features
 

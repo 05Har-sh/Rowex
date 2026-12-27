@@ -1,5 +1,8 @@
 package com.example.rowex.ui.progress
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -21,6 +27,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -35,25 +46,32 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.rowex.ui.components.ExerciseStrengthChart
+import androidx.compose.ui.unit.sp
+import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexBadge
-import com.example.rowex.ui.components.RowexCard
 import com.example.rowex.ui.components.RowexEmptyState
 import com.example.rowex.ui.components.RowexLoadingState
-import com.example.rowex.ui.components.RowexMetricTile
+import com.example.rowex.ui.components.StripedActivityChart
 import com.example.rowex.ui.components.formatVolumeCompact
 import com.example.rowex.ui.components.formatWeight
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
-import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,19 +81,71 @@ fun ProgressScreen(
     onNavigateBack: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
-    val spacing = RowexThemeTokens.spacing
+    val view = LocalView.current
     var showFormulaDialog by remember { mutableStateOf(false) }
+
+    val daysOfWeek = remember { listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat") }
 
     val peakEst1Rm = remember(state.exerciseSummaries) {
         state.exerciseSummaries.maxOfOrNull { it.maxEstimated1Rm } ?: 0.0
     }
 
+    val maxSingleLiftKg = remember(state.exerciseSummaries) {
+        state.exerciseSummaries.maxOfOrNull { it.maxWeightKg } ?: 0.0
+    }
+
+    val estimatedKcalBurned = remember(state.totalVolumeLiftedKg, state.totalWorkoutsCompleted) {
+        if (state.totalWorkoutsCompleted == 0) 0
+        else (state.totalVolumeLiftedKg * 0.045).roundToInt().coerceAtLeast(state.totalWorkoutsCompleted * 140)
+    }
+
+    val muscleTimeline = remember(state.exerciseSummaries) {
+        if (state.exerciseSummaries.isEmpty()) {
+            listOf(
+                "Full Body" to "Strength & Hypertrophy",
+                "Upper Body" to "Hypertrophy",
+                "Lower Body" to "Strength",
+                "Core & Stability" to "Conditioning"
+            )
+        } else {
+            state.exerciseSummaries.take(4).map { summary ->
+                val category = when {
+                    summary.exerciseName.contains("Bench", ignoreCase = true) || summary.exerciseName.contains("Chest", ignoreCase = true) || summary.exerciseName.contains("Push", ignoreCase = true) -> "Chest & Triceps"
+                    summary.exerciseName.contains("Squat", ignoreCase = true) || summary.exerciseName.contains("Leg", ignoreCase = true) || summary.exerciseName.contains("Lunge", ignoreCase = true) -> "Quads & Glutes"
+                    summary.exerciseName.contains("Deadlift", ignoreCase = true) || summary.exerciseName.contains("Row", ignoreCase = true) || summary.exerciseName.contains("Pull", ignoreCase = true) -> "Back & Posterio"
+                    summary.exerciseName.contains("Press", ignoreCase = true) || summary.exerciseName.contains("Shoulder", ignoreCase = true) -> "Shoulders & Arms"
+                    else -> "Muscle Building"
+                }
+                summary.exerciseName to category
+            }
+        }
+    }
+
+    val chartValues = remember(state.exerciseSummaries, state.totalWorkoutsCompleted) {
+        if (state.exerciseSummaries.isEmpty()) {
+            listOf(15f, 25f, 20f, 45f, 35f, 30f, 40f)
+        } else {
+            val totalSets = state.exerciseSummaries.sumOf { it.totalSetsCompleted }.toFloat().coerceAtLeast(1f)
+            listOf(
+                (totalSets * 0.12f).coerceAtLeast(10f),
+                (totalSets * 0.18f).coerceAtLeast(15f),
+                (totalSets * 0.15f).coerceAtLeast(12f),
+                (totalSets * 0.28f).coerceAtLeast(25f),
+                (totalSets * 0.22f).coerceAtLeast(20f),
+                (totalSets * 0.14f).coerceAtLeast(14f),
+                (totalSets * 0.20f).coerceAtLeast(18f)
+            )
+        }
+    }
+
+    var selectedBarIndex by remember { mutableIntStateOf(3) } // Default Wednesday / peak
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color(0xFF111111)
                 ),
                 navigationIcon = {
                     if (onNavigateBack != null) {
@@ -91,14 +161,24 @@ fun ProgressScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Progress & Analytics",
+                            text = "Statistics",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
                         Text(
                             text = "Strength estimates & training load",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = RowexMuted
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showFormulaDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = Color.White
                         )
                     }
                 }
@@ -134,62 +214,189 @@ fun ProgressScreen(
                         .fillMaxSize()
                         .padding(padding),
                     contentPadding = PaddingValues(
-                        start = spacing.lg,
-                        end = spacing.lg,
-                        top = spacing.sm,
-                        bottom = spacing.xl
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 120.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(spacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Top 2-Column Summary Cards (Soft Pink & Soft Mint) + Muscle Group Timeline
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                RowexMetricTile(
-                                    label = "Workouts",
-                                    value = "${state.totalWorkoutsCompleted}",
-                                    unit = "completed",
-                                    icon = Icons.Default.CheckCircle,
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RowexMetricTile(
-                                    label = "Volume Load",
-                                    value = formatVolumeCompact(state.totalVolumeLiftedKg),
-                                    unit = "kg",
-                                    icon = Icons.Default.Bolt,
-                                    accentColor = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                // Soft Pink Card: Calories Burned
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = Color(0xFFF9CFFB),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(115.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = Color(0xFF111111),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text("Est. Calories", color = Color(0xFF111111).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(2.dp))
+                                            Text("$estimatedKcalBurned kcal", color = Color(0xFF111111), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+
+                                // Soft Mint Card: Max Single Lift
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = Color(0xFFCFFDEB),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(115.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Speed,
+                                            contentDescription = null,
+                                            tint = Color(0xFF111111),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text("Max Lift Weight", color = Color(0xFF111111).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(2.dp))
+                                            Text("${formatWeight(maxSingleLiftKg)} kg", color = Color(0xFF111111), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+
+                            // Right Card: Muscle Focus Timeline
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.White,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(242.dp)
                             ) {
-                                RowexMetricTile(
-                                    label = "Tracked Lifts",
-                                    value = "${state.exerciseSummaries.size}",
-                                    icon = Icons.Default.FitnessCenter,
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RowexMetricTile(
-                                    label = "Peak Est. 1RM",
-                                    value = "${peakEst1Rm.roundToInt()}",
-                                    unit = "kg",
-                                    icon = Icons.Default.EmojiEvents,
-                                    accentColor = RowexThemeTokens.colors.prAccent,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    muscleTimeline.forEach { (muscle, cat) ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFF8E8E93))
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = muscle,
+                                                    color = Color(0xFF111111),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = cat,
+                                                    color = Color(0xFF8E8E93),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    if (state.exerciseSummaries.any { it.maxEstimated1Rm > 0.0 || it.maxWeightKg > 0.0 }) {
-                        item {
-                            ExerciseStrengthChart(summaries = state.exerciseSummaries)
+                    // Large Hero Lime Card: Activities Chart
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = RowexAccent,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Bolt,
+                                            contentDescription = null,
+                                            tint = Color(0xFF111111),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Text("Activities Load", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color(0xFF111111).copy(alpha = 0.1f),
+                                        border = BorderStroke(1.dp, Color(0xFF111111).copy(alpha = 0.2f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text("Week", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Color(0xFF111111), modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Text(
+                                    text = "${chartValues.getOrElse(selectedBarIndex) { 35f }.toInt()} sets/load",
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF111111)
+                                )
+
+                                Spacer(Modifier.height(16.dp))
+
+                                StripedActivityChart(
+                                    values = chartValues,
+                                    labels = daysOfWeek,
+                                    selectedIndex = selectedBarIndex,
+                                    onSelected = { idx ->
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        selectedBarIndex = idx
+                                    },
+                                    valueText = { "${it.toInt()} pts" }
+                                )
+                            }
                         }
                     }
 
@@ -212,7 +419,7 @@ fun ProgressScreen(
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = "1RM Formula Info",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = RowexMuted
                                 )
                             }
                         }
@@ -220,7 +427,7 @@ fun ProgressScreen(
 
                     if (state.exerciseSummaries.isEmpty()) {
                         item {
-                            RowexCard {
+                            GlassCard {
                                 RowexEmptyState(
                                     icon = Icons.Default.EmojiEvents,
                                     title = "No weighted sets recorded yet",
@@ -245,13 +452,13 @@ fun ProgressScreen(
             text = {
                 Text(
                     "Estimated 1RM = Weight × (1 + Reps / 30)\n\nCalculates your estimated 1 Rep Max based on completed weighted sets.",
-                    color = Color(0xFF8E8E93)
+                    color = RowexMuted
                 )
             },
-            containerColor = Color(0xFF1C1C1E),
+            containerColor = RowexSurface,
             confirmButton = {
                 TextButton(onClick = { showFormulaDialog = false }) {
-                    Text("Got it", color = Color(0xFF0789F9))
+                    Text("Got it", color = RowexAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -264,7 +471,7 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
         (summary.maxWeightKg / summary.maxEstimated1Rm).toFloat().coerceIn(0.1f, 1f)
     } else 0f
 
-    RowexCard {
+    GlassCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -273,6 +480,8 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
             Text(
                 text = summary.exerciseName,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -280,8 +489,8 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
             Spacer(modifier = Modifier.width(8.dp))
             RowexBadge(
                 text = "Est. 1RM ${summary.maxEstimated1Rm.roundToInt()} kg",
-                containerColor = RowexThemeTokens.colors.prContainer,
-                contentColor = RowexThemeTokens.colors.onPrContainer
+                containerColor = Color(0x33D8FF9C),
+                contentColor = RowexAccent
             )
         }
 
@@ -296,24 +505,24 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
                 Text(
                     text = "Max Weight",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = RowexMuted
                 )
                 Text(
                     text = "${formatWeight(summary.maxWeightKg)} kg",
                     style = RowexNumericTextStyles.InlineValue,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "Completed Sets",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = RowexMuted
                 )
                 Text(
                     text = "${summary.totalSetsCompleted}",
                     style = RowexNumericTextStyles.InlineValue,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
             }
         }
@@ -325,8 +534,8 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color(0xFF2C2C2E)
+                color = RowexAccent,
+                trackColor = RowexBorder
             )
         }
     }

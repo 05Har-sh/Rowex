@@ -123,82 +123,11 @@ fun RowexNavHost(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-            ) {
-                // Floating Active Workout Bar if session is running and not on ActiveWorkoutScreen
-                if (showBottomBar && activeSession != null && currentRoute?.startsWith("active_workout") != true) {
-                    FloatingActiveWorkoutBar(
-                        session = activeSession,
-                        onExpand = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            navController.navigate(Screen.ActiveWorkout.createRoute(sessionId = activeSession.id))
-                        },
-                        onDiscard = {
-                            sessionToDiscard = activeSession
-                        }
-                    )
-                }
-
-                if (showBottomBar) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xFF000000),
-                        tonalElevation = 0.dp
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = Color(0xFF2C2C2E)
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp),
-                                horizontalArrangement = Arrangement.SpaceAround,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                items.forEach { item ->
-                                    val selected = currentDestination?.hierarchy?.any {
-                                        it.route == item.route
-                                    } == true
-
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .clickable { switchTab(item.route) }
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = item.iconResId),
-                                            contentDescription = item.title,
-                                            modifier = Modifier.size(22.dp),
-                                            tint = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = item.title,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
         val startDest = if (!profileState.userProfile.isOnboardingCompleted) {
             Screen.Onboarding.route
         } else {
@@ -208,7 +137,7 @@ fun RowexNavHost(
         NavHost(
             navController = navController,
             startDestination = startDest,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             enterTransition = { fadeIn(animationSpec = tween(220)) },
             exitTransition = { fadeOut(animationSpec = tween(180)) },
             popEnterTransition = { fadeIn(animationSpec = tween(220)) },
@@ -352,6 +281,75 @@ fun RowexNavHost(
                 )
             }
         }
+
+        // Floating Bottom Nav & Active Workout Bar
+        if (showBottomBar) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Floating Active Workout Bar if session is running and not on ActiveWorkoutScreen
+                if (activeSession != null && currentRoute?.startsWith("active_workout") != true) {
+                    FloatingActiveWorkoutBar(
+                        session = activeSession,
+                        onExpand = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            navController.navigate(Screen.ActiveWorkout.createRoute(sessionId = activeSession.id))
+                        },
+                        onDiscard = {
+                            sessionToDiscard = activeSession
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF28292D),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1EFFFFFF)),
+                    shadowElevation = 12.dp,
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEach { item ->
+                            val selected = currentDestination?.hierarchy?.any {
+                                it.route == item.route
+                            } == true
+
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) Color.White else Color.Transparent)
+                                    .clickable { switchTab(item.route) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = item.iconResId),
+                                    contentDescription = item.title,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (selected) Color.Black else Color(0x99FFFFFF)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (sessionToDiscard != null) {
@@ -391,11 +389,11 @@ private fun FloatingActiveWorkoutBar(
         onClick = onExpand,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 20.dp, vertical = 6.dp)
             .height(58.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = Color(0xFF1C1C1E),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
+        shape = RoundedCornerShape(50),
+        color = Color(0xCC28292D),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x26FFFFFF))
     ) {
         Row(
             modifier = Modifier
@@ -404,12 +402,11 @@ private fun FloatingActiveWorkoutBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left Chevron Up expand icon button
             Box(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF2C2C2E))
+                    .background(Color(0x33FFFFFF))
                     .clickable(onClick = onExpand),
                 contentAlignment = Alignment.Center
             ) {
@@ -423,7 +420,6 @@ private fun FloatingActiveWorkoutBar(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // Center details (Green dot + Title Timer & Exercise Subtitle)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
@@ -433,7 +429,7 @@ private fun FloatingActiveWorkoutBar(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF34C759))
+                            .background(Color(0xFFF66C3F))
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -449,7 +445,7 @@ private fun FloatingActiveWorkoutBar(
                 Text(
                     text = exerciseSubtitle,
                     fontSize = 13.sp,
-                    color = Color(0xFF8E8E93),
+                    color = Color(0xB3FFFFFF),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 13.dp)

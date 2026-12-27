@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -34,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,12 +49,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexCard
 import com.example.rowex.ui.components.RowexConfirmDialog
@@ -62,7 +66,12 @@ import com.example.rowex.ui.components.RowexMetricTile
 import com.example.rowex.ui.components.formatDurationShort
 import com.example.rowex.ui.components.formatVolumeCompact
 import com.example.rowex.ui.components.formatWeight
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.theme.RowexThemeTokens
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,7 +85,6 @@ fun HistoryScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
-    val spacing = RowexThemeTokens.spacing
     val dateFormat = remember { SimpleDateFormat("EEE, MMM d, yyyy · HH:mm", Locale.getDefault()) }
 
     var selectedSession by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -92,11 +100,11 @@ fun HistoryScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color(0xFF111111)
                 ),
                 navigationIcon = {
                     if (onNavigateBack != null) {
@@ -114,13 +122,14 @@ fun HistoryScreen(
                         Text(
                             text = "Workout History",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
                         if (state.completedSessions.isNotEmpty()) {
                             Text(
                                 text = "${state.completedSessions.size} completed ${if (state.completedSessions.size == 1) "session" else "sessions"}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = RowexMuted
                             )
                         }
                     }
@@ -157,31 +166,35 @@ fun HistoryScreen(
                         .fillMaxSize()
                         .padding(padding),
                     contentPadding = PaddingValues(
-                        start = spacing.lg,
-                        end = spacing.lg,
-                        top = spacing.sm,
-                        bottom = spacing.xl
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 120.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            RowexMetricTile(
+                            // Completed Sets Tile: Secondary Pink #F5D5FF
+                            ColoredMetricTile(
                                 label = "Completed Sets",
                                 value = "$totalCompletedSets",
                                 icon = Icons.Default.CheckCircle,
-                                accentColor = MaterialTheme.colorScheme.primary,
+                                containerColor = Color(0xFFFFFFFF), // Secondary Pink #F5D5FF
+                                contentColor = Color(0xFF111111),
                                 modifier = Modifier.weight(1f)
                             )
-                            RowexMetricTile(
+                            // Total Volume Tile: Apricot #FFC699
+                            ColoredMetricTile(
                                 label = "Total Volume",
                                 value = formatVolumeCompact(totalVolumeKg),
                                 unit = "kg",
                                 icon = Icons.Default.Bolt,
-                                accentColor = MaterialTheme.colorScheme.secondary,
+                                containerColor = Color(0xFFFFC699), // Apricot #FFC699
+                                contentColor = Color(0xFF111111),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -200,35 +213,91 @@ fun HistoryScreen(
     }
 
     selectedSession?.let { session ->
-        ModalBottomSheet(
-            onDismissRequest = { selectedSession = null },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            SessionDetailSheet(
-                session = session,
-                formattedDate = dateFormat.format(Date(session.startTimeEpochMs)),
-                onDismiss = { selectedSession = null },
-                onRequestDelete = { sessionToDelete = session }
-            )
-        }
+        HistoryDetailSheet(
+            session = session,
+            formattedDate = dateFormat.format(Date(session.startTimeEpochMs)),
+            onDismiss = { selectedSession = null },
+            onRequestDelete = {
+                sessionToDelete = session
+                selectedSession = null
+            }
+        )
     }
 
-    sessionToDelete?.let { target ->
+    sessionToDelete?.let { session ->
         RowexConfirmDialog(
-            title = "Delete Workout Session?",
-            message = "Delete \"${target.name}\"? This will remove the recorded sets and update your statistics.",
+            title = "Delete History Entry?",
+            message = "Remove \"${session.name}\" recorded on ${dateFormat.format(Date(session.startTimeEpochMs))}? This cannot be undone.",
             confirmLabel = "Delete",
             isDestructive = true,
             onConfirm = {
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                viewModel.deleteSession(target.id)
-                if (selectedSession?.id == target.id) {
-                    selectedSession = null
-                }
+                viewModel.deleteSession(session.id)
                 sessionToDelete = null
             },
             onDismiss = { sessionToDelete = null }
         )
+    }
+}
+
+@Composable
+private fun ColoredMetricTile(
+    label: String,
+    value: String,
+    unit: String? = null,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        modifier = modifier.height(100.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp).fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor.copy(alpha = 0.75f)
+                )
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = value,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    modifier = Modifier.alignByBaseline()
+                )
+                if (unit != null) {
+                    Text(
+                        text = unit,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor.copy(alpha = 0.75f),
+                        modifier = Modifier.alignByBaseline()
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -243,7 +312,7 @@ private fun HistorySessionCard(
     }
     val volumeKg = remember(session) { sessionVolumeKg(session) }
 
-    RowexCard(onClick = onClick) {
+    GlassCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -252,7 +321,9 @@ private fun HistorySessionCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = session.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -260,100 +331,99 @@ private fun HistorySessionCard(
                 Text(
                     text = formattedDate,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = RowexMuted
                 )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            RowexBadge(
+                text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs),
+                containerColor = RowexBorder
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = RowexBorder)
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
+                    Text(
+                        text = "EXERCISES",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RowexMuted
+                    )
+                    Text(
+                        text = "${session.exercises.size}",
+                        style = RowexNumericTextStyles.InlineValue,
+                        color = Color.White
+                    )
+                }
+                Column {
+                    Text(
+                        text = "SETS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RowexMuted
+                    )
+                    Text(
+                        text = "$completedSets",
+                        style = RowexNumericTextStyles.InlineValue,
+                        color = Color.White
+                    )
+                }
+                Column {
+                    Text(
+                        text = "VOLUME",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RowexMuted
+                    )
+                    Text(
+                        text = "${formatWeight(volumeKg)} kg",
+                        style = RowexNumericTextStyles.InlineValue,
+                        color = RowexAccent
+                    )
+                }
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "View Details",
-                tint = Color(0xFF8E8E93),
-                modifier = Modifier.size(18.dp)
+                contentDescription = null,
+                tint = RowexMuted,
+                modifier = Modifier.size(20.dp)
             )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RowexBadge(
-                text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-            RowexBadge(text = "$completedSets completed sets")
-            if (volumeKg > 0.0) {
-                RowexBadge(
-                    text = "${formatVolumeCompact(volumeKg)} kg vol",
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
-
-        if (session.exercises.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = RowexThemeTokens.colors.subtleDivider)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                session.exercises.take(4).forEach { ex ->
-                    val done = ex.sets.count { it.isCompleted }
-                    val bestSet = ex.sets.filter { it.isCompleted && it.weightKg != null && it.reps != null && it.reps > 0 }
-                        .maxByOrNull { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = ex.exerciseName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (bestSet != null) {
-                                "Best: ${formatWeight(bestSet.weightKg!!)} kg × ${bestSet.reps}"
-                            } else {
-                                "$done sets"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (session.exercises.size > 4) {
-                    Text(
-                        text = "+ ${session.exercises.size - 4} more exercises · Tap for details",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SessionDetailSheet(
+private fun HistoryDetailSheet(
     session: WorkoutSession,
     formattedDate: String,
     onDismiss: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
-    val volumeKg = remember(session) { sessionVolumeKg(session) }
     val completedSets = remember(session) {
         session.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
     }
+    val volumeKg = remember(session) { sessionVolumeKg(session) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = RowexSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
-        item {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -362,139 +432,103 @@ private fun SessionDetailSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = session.name,
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                     Text(
                         text = formattedDate,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = RowexMuted
                     )
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                IconButton(onClick = onRequestDelete) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete Session",
+                        tint = Color(0xFFFF3B30)
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RowexBadge(
-                    text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                RowexMetricTile(
+                    label = "Duration",
+                    value = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs),
+                    modifier = Modifier.weight(1f)
                 )
-                RowexBadge(text = "$completedSets completed sets")
-                if (volumeKg > 0.0) {
-                    RowexBadge(
-                        text = "${formatVolumeCompact(volumeKg)} kg vol",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                Spacer(modifier = Modifier.width(8.dp))
+                RowexMetricTile(
+                    label = "Sets Done",
+                    value = "$completedSets",
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                RowexMetricTile(
+                    label = "Volume",
+                    value = "${formatWeight(volumeKg)} kg",
+                    accentColor = RowexAccent,
+                    modifier = Modifier.weight(1f)
+                )
             }
-        }
 
-        if (session.notes.isNotBlank()) {
-            item {
-                RowexCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) {
-                    Text(
-                        text = "Notes",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = session.notes,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        }
+            HorizontalDivider(color = RowexBorder)
 
-        items(session.exercises, key = { it.id }) { exercise ->
-            RowexCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = exercise.exerciseName,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RowexBadge(text = exercise.primaryMuscleGroup.displayName)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                exercise.sets.forEach { set ->
-                    val w = set.weightKg?.let { "${formatWeight(it)} kg" } ?: "—"
-                    val r = set.reps?.let { "$it reps" } ?: "—"
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            Text(
+                text = "Recorded Exercises",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(session.exercises) { ex ->
+                    GlassCard(
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (set.isCompleted) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Completed",
-                                    tint = Color(0xFF34C759),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Set ${set.setNumber}",
-                                style = RowexNumericTextStyles.InlineValue,
-                                color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else Color(0xFF636366)
+                                text = ex.exerciseName,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = RowexAccent
                             )
-                            if (set.setType.name != "WORKING") {
-                                RowexBadge(text = set.setType.displayName)
-                            }
-                            if (!set.isCompleted) {
-                                RowexBadge(
-                                    text = "Skipped",
-                                    containerColor = Color(0xFF2C2C2E),
-                                    contentColor = Color(0xFF8E8E93)
-                                )
+                            ex.sets.filter { it.isCompleted }.forEach { set ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Set ${set.setNumber} (${set.setType.name.lowercase().replaceFirstChar { it.uppercase() }})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = RowexMuted
+                                    )
+                                    Text(
+                                        text = "${set.weightKg?.let(::formatWeight) ?: 0} kg × ${set.reps ?: 0}",
+                                        style = RowexNumericTextStyles.InlineValue,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
-                        Text(
-                            text = "$w × $r",
-                            style = RowexNumericTextStyles.InlineValue,
-                            color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else Color(0xFF636366)
-                        )
                     }
                 }
-            }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onRequestDelete,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E))
-            ) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFFF3B30))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Delete Workout Log", color = Color(0xFFFF3B30), fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
 private fun sessionVolumeKg(session: WorkoutSession): Double {
-    return session.exercises.sumOf { ex ->
-        ex.sets.sumOf { set ->
-            if (set.isCompleted && set.weightKg != null && set.reps != null && set.reps > 0) {
-                set.weightKg * set.reps
-            } else 0.0
+    return session.exercises.sumOf { exercise ->
+        val mult = exercise.volumeMultiplier.coerceAtLeast(1)
+        exercise.sets.filter { it.isCompleted }.sumOf { set ->
+            (set.weightKg ?: 0.0) * (set.reps ?: 0) * mult
         }
     }
 }

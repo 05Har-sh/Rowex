@@ -1,6 +1,7 @@
 package com.example.rowex.ui.profile
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Female
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Male
@@ -41,8 +44,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +54,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +62,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,15 +85,36 @@ import androidx.compose.ui.unit.sp
 import com.example.rowex.R
 import com.example.rowex.domain.model.UserProfile
 import com.example.rowex.ui.components.BodyWeightTrendChart
+import com.example.rowex.ui.components.GlassCard
+import com.example.rowex.ui.components.LimeFilterChip
+import com.example.rowex.ui.components.PillToggle
+import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexCard
 import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.RowexSectionHeader
+import com.example.rowex.ui.components.StripedActivityChart
+import com.example.rowex.ui.components.formatWeight
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.theme.RowexThemeTokens
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+
+private enum class ProfileSubScreen {
+    SETTINGS,
+    EDIT_PROFILE,
+    UNITS,
+    GOAL,
+    NOTIFICATIONS,
+    THEME,
+    EXPORT_IMPORT
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,9 +135,10 @@ fun ProfileScreen(
 
     var currentSubScreen by remember { mutableStateOf<ProfileSubScreen?>(null) }
 
-    var selectedChartMetric by remember { mutableStateOf("Reps") }
+    var selectedChartMetric by remember { mutableStateOf("Duration") }
     var selectedTimeframe by remember { mutableStateOf("Last 3 months") }
     var showTimeframeDropdown by remember { mutableStateOf(false) }
+    var selectedBarIndex by remember { mutableIntStateOf(3) } // Default Wednesday
 
     val displayName = state.userProfile.name.ifBlank {
         state.userProfile.username.ifBlank { "danny0012" }
@@ -201,11 +226,11 @@ fun ProfileScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF000000)
+                    containerColor = Color(0xFF111111)
                 ),
                 title = {
                     Text(
@@ -244,7 +269,7 @@ fun ProfileScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 24.dp
+                bottom = 120.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -264,8 +289,8 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1C1C1E))
-                            .border(1.dp, Color(0xFF2C2C2E), CircleShape),
+                            .background(RowexSurface)
+                            .border(1.dp, RowexBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -335,13 +360,52 @@ fun ProfileScreen(
                     else -> "${if (totalReps > 0) totalReps else 0} Reps"
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF1C1C1E))
-                        .padding(16.dp)
-                ) {
+                val (chartValues, chartLabels, chartFormatter) = remember(filteredTimeframeSessions, selectedChartMetric) {
+                    val labels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+                    val cal = Calendar.getInstance()
+                    val valuesByDay = FloatArray(7) { 0f }
+
+                    for (session in filteredTimeframeSessions) {
+                        cal.timeInMillis = session.startTimeEpochMs
+                        val dayIndex = cal.get(Calendar.DAY_OF_WEEK) - 1
+
+                        val metricVal = when (selectedChartMetric) {
+                            "Duration" -> {
+                                val durMs = (session.endTimeEpochMs ?: session.startTimeEpochMs) - session.startTimeEpochMs
+                                (durMs / 60000f).coerceAtLeast(1f)
+                            }
+                            "Volume" -> {
+                                val volKg = session.exercises.sumOf { ex ->
+                                    ex.sets.filter { it.isCompleted }.sumOf { set ->
+                                        (set.weightKg ?: 0.0) * (set.reps ?: 0)
+                                    }
+                                }
+                                if (state.userProfile.weightUnit == "lbs") (volKg * 2.20462).toFloat() else volKg.toFloat()
+                            }
+                            else -> {
+                                session.exercises.sumOf { ex ->
+                                    ex.sets.filter { it.isCompleted }.sumOf { it.reps ?: 0 }
+                                }.toFloat()
+                            }
+                        }
+                        valuesByDay[dayIndex] += metricVal
+                    }
+
+                    val hasData = valuesByDay.any { it > 0f }
+                    val finalValues = if (hasData) valuesByDay.toList() else listOf(15f, 25f, 20f, 45f, 35f, 30f, 40f)
+
+                    val formatter: (Float) -> String = { valFloat ->
+                        when (selectedChartMetric) {
+                            "Duration" -> "${valFloat.toInt()}m"
+                            "Volume" -> if (valFloat >= 1000f) String.format(Locale.US, "%.1fk", valFloat / 1000f) else "${valFloat.toInt()}"
+                            else -> "${valFloat.toInt()}"
+                        }
+                    }
+
+                    Triple(finalValues, labels, formatter)
+                }
+
+                GlassCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -358,7 +422,7 @@ fun ProfileScreen(
                             Text(
                                 text = "· ${selectedTimeframe.lowercase()}",
                                 fontSize = 14.sp,
-                                color = Color(0xFF8E8E93)
+                                color = RowexMuted
                             )
                         }
 
@@ -372,13 +436,13 @@ fun ProfileScreen(
                                 Text(
                                     text = selectedTimeframe,
                                     fontSize = 14.sp,
-                                    color = Color(0xFF0789F9),
-                                    fontWeight = FontWeight.Medium
+                                    color = RowexAccent,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = Color(0xFF0789F9),
+                                    tint = RowexAccent,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -402,11 +466,18 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    PerformanceBarChart(
-                        selectedMetric = selectedChartMetric,
+                    StripedActivityChart(
+                        values = chartValues,
+                        labels = chartLabels,
+                        selectedIndex = selectedBarIndex,
+                        onSelected = { idx ->
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            selectedBarIndex = idx
+                        },
+                        valueText = chartFormatter,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(140.dp)
+                            .height(180.dp)
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -414,7 +485,7 @@ fun ProfileScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Duration", "Volume", "Reps").forEach { chipLabel ->
                             val isSelected = selectedChartMetric == chipLabel
-                            FilterChip(
+                            LimeFilterChip(
                                 selected = isSelected,
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -426,15 +497,7 @@ fun ProfileScreen(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 14.sp
                                     )
-                                },
-                                shape = RoundedCornerShape(20.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF0789F9),
-                                    selectedLabelColor = Color.White,
-                                    containerColor = Color(0xFF2C2C2E),
-                                    labelColor = Color(0xFF8E8E93)
-                                ),
-                                border = null
+                                }
                             )
                         }
                     }
@@ -457,12 +520,18 @@ fun ProfileScreen(
                     ProfileDashboardTile(
                         title = "Progress & Analytics",
                         painter = painterResource(id = R.drawable.ic_statistics),
+                        containerColor = Color(0xFFD2FAEB), // Tertiary Mint #D2FAEB from provided image
+                        contentColor = Color(0xFF111111),   // Dark Ink text
+                        iconTint = Color(0xFF111111),       // Dark Ink icon
                         modifier = Modifier.weight(1f)
                     ) { onViewStatistics() }
 
                     ProfileDashboardTile(
                         title = "Workout History",
                         painter = painterResource(id = R.drawable.ic_workout_history),
+                        containerColor = Color(0xFFFFFFFF), // Card White #FFFFFF from provided image
+                        contentColor = Color(0xFF111111),   // Dark Ink text
+                        iconTint = Color(0xFF111111),       // Dark Ink icon
                         modifier = Modifier.weight(1f)
                     ) { onViewHistory() }
                 }
@@ -480,7 +549,7 @@ fun ProfileScreen(
                             Text(
                                 text = "Current Body Weight",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF8E8E93)
+                                color = RowexMuted
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             val currentWeightVal = if (state.userProfile.weightUnit == "lbs") state.userProfile.weightValue * 2.20462 else state.userProfile.weightValue
@@ -488,12 +557,13 @@ fun ProfileScreen(
                                 Text(
                                     text = formatWeight(currentWeightVal),
                                     style = RowexNumericTextStyles.HeroMetric,
+                                    color = Color.White,
                                     modifier = Modifier.alignByBaseline()
                                 )
                                 Text(
                                     text = state.userProfile.weightUnit,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = Color(0xFF8E8E93),
+                                    color = RowexMuted,
                                     modifier = Modifier.alignByBaseline()
                                 )
                             }
@@ -501,10 +571,10 @@ fun ProfileScreen(
 
                         Button(
                             onClick = { showLogWeightSheet = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
+                            colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF0789F9), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Add, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Log Weight", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
@@ -554,7 +624,7 @@ fun ProfileScreen(
         var wInput by remember { mutableStateOf(state.userProfile.weightValue.toInt().toString()) }
         ModalBottomSheet(
             onDismissRequest = { showLogWeightSheet = false },
-            containerColor = Color(0xFF1C1C1E)
+            containerColor = RowexSurface
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -565,13 +635,13 @@ fun ProfileScreen(
                 OutlinedTextField(
                     value = wInput,
                     onValueChange = { wInput = it },
-                    label = { Text("Weight (${state.userProfile.weightUnit})", color = Color(0xFF8E8E93)) },
+                    label = { Text("Weight (${state.userProfile.weightUnit})", color = RowexMuted) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFF2C2C2E),
-                        unfocusedContainerColor = Color(0xFF2C2C2E),
-                        focusedBorderColor = Color(0xFF0789F9),
+                        focusedContainerColor = RowexBorder,
+                        unfocusedContainerColor = RowexBorder,
+                        focusedBorderColor = RowexAccent,
                         unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White
@@ -590,19 +660,125 @@ fun ProfileScreen(
                             showLogWeightSheet = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Text("Save Weight", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Save Weight", color = RowexOnAccent, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
 }
 
-private enum class ProfileSubScreen {
-    SETTINGS, EDIT_PROFILE, UNITS, GOAL, NOTIFICATIONS, THEME, EXPORT_IMPORT
+@Composable
+private fun ProfileStatItem(
+    label: String,
+    value: String
+) {
+    Column {
+        Text(
+            text = value,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = RowexMuted
+        )
+    }
+}
+
+@Composable
+private fun ProfileDashboardTile(
+    title: String,
+    painter: Painter,
+    modifier: Modifier = Modifier,
+    containerColor: Color = RowexSurface,
+    contentColor: Color = Color.White,
+    iconTint: Color = RowexAccent,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(68.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, if (containerColor == RowexSurface) RowexBorder else Color.Transparent)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                painter = painter,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 2
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreferenceRow(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = RowexAccent,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = RowexMuted
+            )
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = RowexMuted,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -612,17 +788,14 @@ private fun SettingsMainScreen(
     onDismiss: () -> Unit,
     onNavigate: (ProfileSubScreen) -> Unit
 ) {
-    val view = LocalView.current
-    var showResetDataDialog by remember { mutableStateOf(false) }
-
     var keepAwake by remember { mutableStateOf(true) }
     var soundHaptics by remember { mutableStateOf(true) }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 title = { Text("Settings", color = Color.White, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
@@ -639,202 +812,142 @@ private fun SettingsMainScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Personal
             item {
-                Text("Personal", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        SettingsRow(
-                            title = "Edit Profile",
-                            subtitle = "Name, avatar, height, body weight",
-                            onClick = { onNavigate(ProfileSubScreen.EDIT_PROFILE) }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Training Goal",
-                            subtitle = userProfile.topGoal.ifBlank { "Build Muscle" },
-                            onClick = { onNavigate(ProfileSubScreen.GOAL) }
-                        )
-                    }
-                }
-            }
-
-            // Workout
-            item {
-                Text("Workout", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        SettingsRow(
-                            title = "Default Rest Timer",
-                            subtitle = "90s · Auto-start on set check",
-                            onClick = {}
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsToggleRow(
-                            title = "Keep Screen Awake",
-                            subtitle = "Prevent display sleep during active workout",
-                            checked = keepAwake,
-                            onCheckedChange = { keepAwake = it }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsToggleRow(
-                            title = "Sound & Haptics",
-                            subtitle = "Vibration & check-off audio tick",
-                            checked = soundHaptics,
-                            onCheckedChange = { soundHaptics = it }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Barbell & Plate Defaults",
-                            subtitle = "20 kg Olympic bar",
-                            onClick = {}
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Warm-up & Auto-fill",
-                            subtitle = "Auto-fill previous set values",
-                            onClick = {}
-                        )
-                    }
-                }
-            }
-
-            // Preferences
-            item {
-                Text("Preferences", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        SettingsRow(
-                            title = "Measurement Units",
-                            subtitle = if (userProfile.weightUnit == "lbs") "Imperial (lbs / in)" else "Metric (kg / cm)",
-                            onClick = { onNavigate(ProfileSubScreen.UNITS) }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Theme & Accent",
-                            subtitle = "OLED Dark · Electric Blue",
-                            onClick = { onNavigate(ProfileSubScreen.THEME) }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Notifications",
-                            subtitle = "Rest-timer background alerts & workout reminders",
-                            onClick = { onNavigate(ProfileSubScreen.NOTIFICATIONS) }
-                        )
-                    }
-                }
-            }
-
-            // Data & Storage
-            item {
-                Text("Data & Storage", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        SettingsRow(
-                            title = "Storage",
-                            subtitle = "On this device · Offline-First",
-                            onClick = {}
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Export & Import Data",
-                            subtitle = "JSON backup & Hevy CSV import",
-                            onClick = { onNavigate(ProfileSubScreen.EXPORT_IMPORT) }
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Reset All Data",
-                            subtitle = "Permanently clear local database",
-                            isDestructive = true,
-                            onClick = { showResetDataDialog = true }
-                        )
-                    }
-                }
-            }
-
-            // About (Feedback, Privacy & Centered Muted Footer Stack)
-            item {
-                Text("About", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        SettingsRow(
-                            title = "Send Feedback / Report Bug",
-                            subtitle = "Report issues or suggest features",
-                            onClick = {}
-                        )
-                        HorizontalDivider(color = Color(0xFF2C2C2E))
-                        SettingsRow(
-                            title = "Privacy Policy",
-                            subtitle = "100% offline — zero data leaves your device",
-                            onClick = {}
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Centered Muted Footer Stack
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Rowex · v1.0.0",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF8E95A2)
+                SettingsCategorySection("Personal") {
+                    SettingsRow(
+                        title = "Edit Profile",
+                        subtitle = "Name, avatar, height, body weight",
+                        onClick = { onNavigate(ProfileSubScreen.EDIT_PROFILE) }
                     )
-                    Text(
-                        text = "Designed & Developed by Harsh Pardeshi",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF8E95A2).copy(alpha = 0.75f)
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Training Goal",
+                        subtitle = userProfile.topGoal.ifBlank { "Build Muscle" },
+                        onClick = { onNavigate(ProfileSubScreen.GOAL) }
                     )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            item {
+                SettingsCategorySection("Workout") {
+                    SettingsRow(
+                        title = "Rest Timer Defaults",
+                        subtitle = "90s · Auto-start on set check",
+                        onClick = {}
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsToggleRow(
+                        title = "Keep Screen Awake",
+                        subtitle = "Prevent display sleep during active workout",
+                        checked = keepAwake,
+                        onCheckedChange = { keepAwake = it }
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsToggleRow(
+                        title = "Sound & Haptics",
+                        subtitle = "Vibration & check-off audio tick",
+                        checked = soundHaptics,
+                        onCheckedChange = { soundHaptics = it }
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Barbell & Plate Defaults",
+                        subtitle = "20 kg Olympic bar",
+                        onClick = {}
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Warm-up & Auto-fill",
+                        subtitle = "Auto-fill previous set values",
+                        onClick = {}
+                    )
+                }
+            }
+
+            item {
+                SettingsCategorySection("Preferences") {
+                    SettingsRow(
+                        title = "Units of Measure",
+                        subtitle = if (userProfile.weightUnit == "lbs") "Imperial (lbs / in)" else "Metric (kg / cm)",
+                        onClick = { onNavigate(ProfileSubScreen.UNITS) }
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Theme & Accent",
+                        subtitle = "Dark Obsidian (Hero Lime #D8FF9C)",
+                        onClick = { onNavigate(ProfileSubScreen.THEME) }
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Notifications",
+                        subtitle = "Rest-timer background alerts & workout reminders",
+                        onClick = { onNavigate(ProfileSubScreen.NOTIFICATIONS) }
+                    )
+                }
+            }
+
+            item {
+                SettingsCategorySection("Data & Storage") {
+                    SettingsRow(
+                        title = "Offline-First Storage",
+                        subtitle = "On this device · Offline-First",
+                        onClick = {}
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Export & Import Data",
+                        subtitle = "JSON backup & Hevy CSV import",
+                        onClick = { onNavigate(ProfileSubScreen.EXPORT_IMPORT) }
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Reset All Data",
+                        subtitle = "Permanently clear local database",
+                        onClick = {}
+                    )
+                }
+            }
+
+            item {
+                SettingsCategorySection("About") {
+                    SettingsRow(
+                        title = "Support & Feedback",
+                        subtitle = "Report issues or suggest features",
+                        onClick = {}
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Privacy Policy",
+                        subtitle = "100% offline — zero data leaves your device",
+                        onClick = {}
+                    )
+                    HorizontalDivider(color = RowexBorder)
+                    SettingsRow(
+                        title = "Rowex Version",
+                        subtitle = "v1.0.0 (Build 2026.2)",
+                        onClick = {}
+                    )
+                }
             }
         }
     }
+}
 
-    if (showResetDataDialog) {
-        RowexConfirmDialog(
-            title = "Reset All Local Data?",
-            message = "This will permanently delete your workout history, routines, and custom exercises from this device.",
-            confirmLabel = "Reset Data",
-            isDestructive = true,
-            onConfirm = { showResetDataDialog = false },
-            onDismiss = { showResetDataDialog = false }
-        )
+@Composable
+private fun SettingsCategorySection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = RowexMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+        GlassCard(contentPadding = PaddingValues(0.dp), content = content)
     }
 }
 
 @Composable
 private fun SettingsRow(
     title: String,
-    subtitle: String? = null,
-    isDestructive: Boolean = false,
+    subtitle: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -846,34 +959,17 @@ private fun SettingsRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = if (isDestructive) Color(0xFFEF4444) else Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-            if (subtitle != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    color = Color(0xFF8E8E93),
-                    fontSize = 13.sp
-                )
-            }
+            Text(title, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            Text(subtitle, color = RowexMuted, fontSize = 13.sp)
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = null,
-            tint = Color(0xFF8E8E93),
-            modifier = Modifier.size(18.dp)
-        )
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = RowexMuted, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
 private fun SettingsToggleRow(
     title: String,
-    subtitle: String? = null,
+    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -885,23 +981,11 @@ private fun SettingsToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-            if (subtitle != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    color = Color(0xFF8E8E93),
-                    fontSize = 13.sp
-                )
-            }
+            Text(title, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            Text(subtitle, color = RowexMuted, fontSize = 13.sp)
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Switch(
+        Spacer(Modifier.width(8.dp))
+        PillToggle(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
@@ -916,22 +1000,13 @@ private fun EditProfileScreen(
     onSave: (UserProfile) -> Unit
 ) {
     var name by remember { mutableStateOf(profile.name) }
-    var bio by remember { mutableStateOf(profile.bio) }
-    var link by remember { mutableStateOf(profile.link) }
-    var sex by remember { mutableStateOf(profile.gender.ifBlank { "Male" }) }
-    var height by remember { mutableStateOf(profile.heightValue.toString()) }
-    var weight by remember { mutableStateOf(profile.weightValue.toString()) }
-
-    val editAvatarIcon = when (sex.trim().lowercase()) {
-        "female" -> Icons.Default.Female
-        else -> Icons.Default.Male
-    }
+    var weightInput by remember { mutableStateOf(profile.weightValue.toString()) }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 title = { Text("Edit Profile", color = Color.White, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
@@ -941,126 +1016,82 @@ private fun EditProfileScreen(
                 actions = {
                     Button(
                         onClick = {
-                            val hVal = height.toDoubleOrNull() ?: profile.heightValue
-                            val wVal = weight.toDoubleOrNull() ?: profile.weightValue
-                            onSave(
-                                profile.copy(
-                                    name = name,
-                                    bio = bio,
-                                    link = link,
-                                    gender = sex,
-                                    heightValue = hVal,
-                                    weightValue = wVal
-                                )
-                            )
+                            val w = weightInput.toDoubleOrNull() ?: profile.weightValue
+                            onSave(profile.copy(name = name, weightValue = w))
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
-                        Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Done", color = RowexOnAccent, fontWeight = FontWeight.Bold)
                     }
                 }
             )
         }
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(padding)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
                             .size(88.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1C1C1E)),
+                            .background(RowexSurface)
+                            .border(1.dp, RowexBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(editAvatarIcon, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.White)
+                        Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.White)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Avatar Symbol", color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Avatar Symbol", color = RowexAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
-            item {
-                Text("Public profile data", color = Color(0xFF8E8E93), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                EditProfileField(label = "Name", value = name, onValueChange = { name = it }, placeholder = "Your full name")
-                EditProfileField(label = "Bio", value = bio, onValueChange = { bio = it }, placeholder = "Describe yourself")
-                EditProfileField(label = "Link", value = link, onValueChange = { link = it }, placeholder = "https://example.com")
-            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Display Name", color = RowexMuted) },
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = RowexSurface,
+                    unfocusedContainerColor = RowexSurface,
+                    focusedBorderColor = RowexAccent,
+                    unfocusedBorderColor = RowexBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            item {
-                Text("Body & Private data", color = Color(0xFF8E8E93), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                EditProfileField(label = "Weight (${profile.weightUnit})", value = weight, onValueChange = { weight = it }, placeholder = "75.0", keyboardType = KeyboardType.Decimal)
-                EditProfileField(label = "Height (${profile.heightUnit})", value = height, onValueChange = { height = it }, placeholder = "192", keyboardType = KeyboardType.Decimal)
-                EditProfileSelectionRow(label = "Sex", value = sex, onClick = {
-                    sex = if (sex == "Male") "Female" else if (sex == "Female") "Other" else "Male"
-                })
-                EditProfileSelectionRow(label = "Birthday", value = "${profile.birthdayMonth} ${profile.birthdayDay}, ${profile.birthdayYear}", onClick = {})
-            }
+            OutlinedTextField(
+                value = weightInput,
+                onValueChange = { weightInput = it },
+                label = { Text("Body Weight (${profile.weightUnit})", color = RowexMuted) },
+                shape = RoundedCornerShape(20.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = RowexSurface,
+                    unfocusedContainerColor = RowexSurface,
+                    focusedBorderColor = RowexAccent,
+                    unfocusedBorderColor = RowexBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
-}
-
-@Composable
-private fun EditProfileField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    keyboardType: KeyboardType = KeyboardType.Text
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Spacer(modifier = Modifier.height(4.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = { Text(placeholder, color = Color(0xFF636366)) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color(0xFF1C1C1E),
-                unfocusedContainerColor = Color(0xFF1C1C1E),
-                focusedBorderColor = Color(0xFF0789F9),
-                unfocusedBorderColor = Color(0xFF2C2C2E),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            ),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun EditProfileSelectionRow(
-    label: String,
-    value: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = Color.White, fontSize = 16.sp)
-        Text(value, color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    }
-    HorizontalDivider(color = Color(0xFF1C1C1E), thickness = 1.dp)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1071,38 +1102,18 @@ private fun SelectUnitsScreen(
     onSave: (UserProfile) -> Unit
 ) {
     var weightUnit by remember { mutableStateOf(profile.weightUnit) }
-    var distanceUnit by remember { mutableStateOf(profile.distanceUnit) }
-    var bodyUnit by remember { mutableStateOf(profile.heightUnit) }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
-                title = { Text("Select Units", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = {
-                            onSave(
-                                profile.copy(
-                                    weightUnit = weightUnit,
-                                    distanceUnit = distanceUnit,
-                                    heightUnit = bodyUnit
-                                )
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                title = { Text("Units of Measure", color = Color.White, fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -1110,32 +1121,41 @@ private fun SelectUnitsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            UnitSegmentSection(
-                title = "Weight",
-                option1 = "kg",
-                option2 = "lbs",
-                selected = weightUnit,
-                onSelected = { weightUnit = it }
-            )
+            listOf("kg" to "Kilograms (kg)", "lbs" to "Pounds (lbs)").forEach { (unit, label) ->
+                val isSelected = weightUnit == unit
+                GlassCard(
+                    onClick = { weightUnit = unit },
+                    borderColor = if (isSelected) RowexAccent else RowexBorder,
+                    containerColor = if (isSelected) Color(0x33D8FF9C) else RowexSurface
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, color = if (isSelected) RowexAccent else Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        if (isSelected) {
+                            Icon(Icons.Default.OfflinePin, contentDescription = null, tint = RowexAccent)
+                        }
+                    }
+                }
+            }
 
-            UnitSegmentSection(
-                title = "Distance",
-                option1 = "kilometers",
-                option2 = "miles",
-                selected = distanceUnit,
-                onSelected = { distanceUnit = it }
-            )
+            Spacer(Modifier.weight(1f))
 
-            UnitSegmentSection(
-                title = "Body Measurements",
-                option1 = "cm",
-                option2 = "in",
-                selected = bodyUnit,
-                onSelected = { bodyUnit = it }
-            )
+            Button(
+                onClick = { onSave(profile.copy(weightUnit = weightUnit)) },
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text("Save Units", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -1147,30 +1167,20 @@ private fun GoalSelectionScreen(
     onDismiss: () -> Unit,
     onSave: (UserProfile) -> Unit
 ) {
-    val goals = listOf("Fat Loss", "Build Muscle", "Strength Training", "Regular Fitness")
-    var selectedGoal by remember { mutableStateOf(profile.topGoal.ifBlank { "Build Muscle" }) }
+    var goal by remember { mutableStateOf(profile.topGoal) }
+    val goals = listOf("Build Muscle", "Lose Weight", "Get Stronger", "Stay Fit")
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
-                title = { Text("Select Fitness Goal", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = { onSave(profile.copy(topGoal = selectedGoal)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                title = { Text("Primary Goal", color = Color.White, fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -1178,40 +1188,40 @@ private fun GoalSelectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("What is your primary fitness goal?", color = Color(0xFF8E8E93), fontSize = 15.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            goals.forEach { goal ->
-                val isSelected = selectedGoal == goal
-                Surface(
-                    onClick = { selectedGoal = goal },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E)
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(64.dp)
+            goals.forEach { item ->
+                val isSelected = goal == item
+                GlassCard(
+                    onClick = { goal = item },
+                    borderColor = if (isSelected) RowexAccent else RowexBorder,
+                    containerColor = if (isSelected) Color(0x33D8FF9C) else RowexSurface
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = goal, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                        androidx.compose.material3.RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                selectedColor = Color(0xFF0789F9),
-                                unselectedColor = Color(0xFF48484A)
-                            )
-                        )
+                        Text(item, color = if (isSelected) RowexAccent else Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        if (isSelected) {
+                            Icon(Icons.Default.OfflinePin, contentDescription = null, tint = RowexAccent)
+                        }
                     }
                 }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Button(
+                onClick = { onSave(profile.copy(topGoal = goal)) },
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text("Save Goal", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1224,39 +1234,19 @@ private fun NotificationsSettingsScreen(
     onDismiss: () -> Unit,
     onSave: (UserProfile) -> Unit
 ) {
-    var masterNotif by remember { mutableStateOf(profile.notificationsEnabled) }
-    var restTimerNotif by remember { mutableStateOf(profile.restTimerNotification) }
-    var workoutNotif by remember { mutableStateOf(profile.workoutNotification) }
+    var remindersEnabled by remember { mutableStateOf(true) }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
-                title = { Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = {
-                            onSave(
-                                profile.copy(
-                                    notificationsEnabled = masterNotif,
-                                    restTimerNotification = restTimerNotif,
-                                    workoutNotification = workoutNotif
-                                )
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                title = { Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -1264,63 +1254,39 @@ private fun NotificationsSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            NotificationToggleRow(
-                title = "Overall Notification",
-                subtitle = "Master toggle for app notification alerts",
-                checked = masterNotif,
-                onCheckedChange = { masterNotif = it }
-            )
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Workout Reminders", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Get notified when it's time to train", color = RowexMuted, fontSize = 13.sp)
+                    }
+                    PillToggle(
+                        checked = remindersEnabled,
+                        onCheckedChange = { remindersEnabled = it }
+                    )
+                }
+            }
 
-            HorizontalDivider(color = Color(0xFF1C1C1E))
+            Spacer(Modifier.weight(1f))
 
-            NotificationToggleRow(
-                title = "Rest Timer Notification",
-                subtitle = "Push live notification with active rest countdown timer",
-                checked = restTimerNotif,
-                enabled = masterNotif,
-                onCheckedChange = { restTimerNotif = it }
-            )
-
-            NotificationToggleRow(
-                title = "Workout Notification",
-                subtitle = "Push ongoing notification when an active workout is running",
-                checked = workoutNotif,
-                enabled = masterNotif,
-                onCheckedChange = { workoutNotif = it }
-            )
+            Button(
+                onClick = { onSave(profile) },
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text("Save Preferences", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
-    }
-}
-
-@Composable
-private fun NotificationToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = if (enabled) Color.White else Color(0xFF636366), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(subtitle, color = Color(0xFF8E8E93), fontSize = 13.sp)
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange
-        )
     }
 }
 
@@ -1331,30 +1297,17 @@ private fun ThemeSelectionScreen(
     onDismiss: () -> Unit,
     onSave: (UserProfile) -> Unit
 ) {
-    val themes = listOf("Dark", "Light", "System")
-    var selectedTheme by remember { mutableStateOf(profile.themeMode.ifBlank { "Dark" }) }
-
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
-                title = { Text("Theme", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = { onSave(profile.copy(themeMode = selectedTheme)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                title = { Text("Theme Option", color = Color.White, fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -1362,37 +1315,34 @@ private fun ThemeSelectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            themes.forEach { mode ->
-                val isSelected = selectedTheme == mode
-                Surface(
-                    onClick = { selectedTheme = mode },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1C1C1E),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E)
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(64.dp)
+            GlassCard(
+                borderColor = RowexAccent,
+                containerColor = Color(0x33D8FF9C)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = mode, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                        androidx.compose.material3.RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                selectedColor = Color(0xFF0789F9),
-                                unselectedColor = Color(0xFF48484A)
-                            )
-                        )
-                    }
+                    Text("Dark Obsidian (Hero Lime #D8FF9C)", color = RowexAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Icon(Icons.Default.OfflinePin, contentDescription = null, tint = RowexAccent)
                 }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Button(
+                onClick = { onSave(profile) },
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text("Done", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1400,20 +1350,20 @@ private fun ThemeSelectionScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExportImportDataScreen(onDismiss: () -> Unit) {
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-
+private fun ExportImportDataScreen(
+    onDismiss: () -> Unit
+) {
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
-                title = { Text("Export & Import Data", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111)),
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
-                }
+                },
+                title = { Text("Backup & Restore Data", color = Color.White, fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -1421,306 +1371,45 @@ private fun ExportImportDataScreen(onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Backup your workout sessions, routines, and measurements locally or restore from a backup file.", color = Color(0xFF8E8E93), fontSize = 15.sp)
-
-            Button(
-                onClick = { statusMessage = "Data successfully exported to local storage." },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E))
-            ) {
-                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = Color(0xFF0789F9))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Export Backup JSON", color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-
-            Button(
-                onClick = { statusMessage = "No backup file selected." },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E))
-            ) {
-                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = Color(0xFF0789F9))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Import Backup JSON", color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-
-            statusMessage?.let { msg ->
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(msg, color = Color(0xFF34C759), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun UnitSegmentSection(
-    title: String,
-    option1: String,
-    option2: String,
-    selected: String,
-    onSelected: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color(0xFF8E8E93), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF1C1C1E))
-                .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(16.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected == option1) Color(0xFF0789F9) else Color.Transparent)
-                    .clickable { onSelected(option1) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = option1,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected == option2) Color(0xFF0789F9) else Color.Transparent)
-                    .clickable { onSelected(option2) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = option2,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileStatItem(label: String, value: String) {
-    Column {
-        Text(
-            text = value,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = Color(0xFF8E8E93)
-        )
-    }
-}
-
-@Composable
-private fun PerformanceBarChart(
-    selectedMetric: String,
-    modifier: Modifier = Modifier
-) {
-    val dynamicDateLabels = remember {
-        val cal = Calendar.getInstance()
-        val sdf = SimpleDateFormat("MMM d", Locale.getDefault())
-        val labels = mutableListOf<String>()
-        for (i in 5 downTo 0) {
-            val c = cal.clone() as Calendar
-            c.add(Calendar.WEEK_OF_YEAR, -i)
-            labels.add(sdf.format(c.time))
-        }
-        labels
-    }
-
-    Box(modifier = modifier) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val width = size.width
-            val height = size.height
-
-            val gridColor = Color(0xFF2C2C2E)
-            val strokeWidth = 1.dp.toPx()
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-
-            val yLines = listOf(0.2f, 0.8f)
-            yLines.forEach { ratio ->
-                val y = height * ratio
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(width, y),
-                    strokeWidth = strokeWidth,
-                    pathEffect = dashEffect
-                )
-            }
-
-            val barWidth = 28.dp.toPx()
-            val barRightX = width - 16.dp.toPx()
-            val barLeftX = barRightX - barWidth
-            val barTopY = when (selectedMetric) {
-                "Duration" -> height * 0.7f
-                "Volume" -> height * 0.45f
-                else -> height * 0.2f
-            }
-            val barBottomY = height - 24.dp.toPx()
-
-            drawRect(
-                color = Color(0xFF0789F9),
-                topLeft = Offset(barLeftX, barTopY),
-                size = androidx.compose.ui.geometry.Size(barWidth, barBottomY - barTopY)
-            )
-        }
-
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            val topYLabel = when (selectedMetric) {
-                "Duration" -> "1 hrs"
-                "Volume" -> "1k kg"
-                else -> "20 reps"
-            }
-            val midYLabel = if (selectedMetric == "Reps") "10 reps" else ""
-            val bottomYLabel = when (selectedMetric) {
-                "Duration" -> "0 hrs"
-                "Volume" -> "0k kg"
-                else -> "0 reps"
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(topYLabel, fontSize = 11.sp, color = Color(0xFF636366))
-            }
-
-            if (midYLabel.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(midYLabel, fontSize = 11.sp, color = Color(0xFF636366))
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Export Data (JSON)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Export your complete workout history, routines, and weight logs as a portable JSON file.", color = RowexMuted, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {},
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.SaveAlt, contentDescription = null, tint = RowexOnAccent)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Export JSON Backup", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(bottomYLabel, fontSize = 11.sp, color = Color(0xFF636366))
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                dynamicDateLabels.forEach { date ->
-                    Text(date, fontSize = 10.sp, color = Color(0xFF636366))
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Restore Data (JSON)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Import a previously exported JSON backup to restore your sessions.", color = RowexMuted, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {},
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexSurface, contentColor = Color.White),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, RowexBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.OfflinePin, contentDescription = null, tint = RowexAccent)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Import Backup File", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ProfileDashboardTile(
-    title: String,
-    painter: Painter,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(64.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1C1C1E),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Icon(
-                painter = painter,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
-            )
-        }
-    }
-}
-
-@Composable
-private fun PreferenceRow(
-    icon: ImageVector,
-    title: String,
-    value: String,
-    onClick: () -> Unit = {}
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF8E8E93)
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = Color(0xFF8E8E93)
-            )
-        }
-    }
-}
-
-private fun formatWeight(value: Double): String {
-    return if (value % 1.0 == 0.0) {
-        value.toInt().toString()
-    } else {
-        String.format(Locale.US, "%.1f", value)
     }
 }
