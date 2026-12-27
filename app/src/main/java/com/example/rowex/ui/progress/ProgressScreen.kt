@@ -123,7 +123,7 @@ fun ProgressScreen(
 
     val chartValues = remember(state.exerciseSummaries, state.totalWorkoutsCompleted) {
         if (state.exerciseSummaries.isEmpty()) {
-            listOf(15f, 25f, 20f, 45f, 35f, 30f, 40f)
+            emptyList()
         } else {
             val totalSets = state.exerciseSummaries.sumOf { it.totalSetsCompleted }.toFloat().coerceAtLeast(1f)
             listOf(

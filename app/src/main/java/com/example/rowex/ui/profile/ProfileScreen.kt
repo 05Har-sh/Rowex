@@ -1,6 +1,12 @@
 package com.example.rowex.ui.profile
 
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -218,6 +224,7 @@ fun ProfileScreen(
         }
         ProfileSubScreen.EXPORT_IMPORT -> {
             ExportImportDataScreen(
+                viewModel = viewModel,
                 onDismiss = { currentSubScreen = ProfileSubScreen.SETTINGS }
             )
             return
@@ -391,8 +398,7 @@ fun ProfileScreen(
                         valuesByDay[dayIndex] += metricVal
                     }
 
-                    val hasData = valuesByDay.any { it > 0f }
-                    val finalValues = if (hasData) valuesByDay.toList() else listOf(15f, 25f, 20f, 45f, 35f, 30f, 40f)
+                    val finalValues = valuesByDay.toList()
 
                     val formatter: (Float) -> String = { valFloat ->
                         when (selectedChartMetric) {
@@ -1351,8 +1357,70 @@ private fun ThemeSelectionScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExportImportDataScreen(
+    viewModel: ProfileViewModel,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val jsonStr = viewModel.getExportJsonString()
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(jsonStr.toByteArray())
+                    }
+                    Toast.makeText(context, "Exported successfully!", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val jsonStr = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    val success = viewModel.importJsonString(jsonStr)
+                    if (success) {
+                        Toast.makeText(context, "JSON backup restored successfully!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Import failed: invalid format", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Import failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    val importCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val csvStr = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    val success = viewModel.importHevyCsvString(csvStr)
+                    if (success) {
+                        Toast.makeText(context, "Hevy CSV imported successfully!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Hevy CSV import failed", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Import failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     Scaffold(
         containerColor = Color(0xFF111111),
         topBar = {
@@ -1380,7 +1448,7 @@ private fun ExportImportDataScreen(
                     Text("Export your complete workout history, routines, and weight logs as a portable JSON file.", color = RowexMuted, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = {},
+                        onClick = { exportLauncher.launch("rowex_backup_${System.currentTimeMillis()}.json") },
                         colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.fillMaxWidth()
@@ -1398,7 +1466,7 @@ private fun ExportImportDataScreen(
                     Text("Import a previously exported JSON backup to restore your sessions.", color = RowexMuted, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = {},
+                        onClick = { importJsonLauncher.launch(arrayOf("application/json", "*/*")) },
                         colors = ButtonDefaults.buttonColors(containerColor = RowexSurface, contentColor = Color.White),
                         shape = RoundedCornerShape(50),
                         border = BorderStroke(1.dp, RowexBorder),
@@ -1407,6 +1475,25 @@ private fun ExportImportDataScreen(
                         Icon(Icons.Default.OfflinePin, contentDescription = null, tint = RowexAccent)
                         Spacer(Modifier.width(8.dp))
                         Text("Import Backup File", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Import Hevy CSV", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Import workout history exported from Hevy via CSV file format.", color = RowexMuted, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*")) },
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexSurface, contentColor = Color.White),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, RowexBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.SaveAlt, contentDescription = null, tint = RowexAccent)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Import Hevy CSV", fontWeight = FontWeight.Bold)
                     }
                 }
             }

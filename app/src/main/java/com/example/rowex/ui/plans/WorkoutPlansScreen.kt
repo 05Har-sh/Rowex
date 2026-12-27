@@ -63,6 +63,7 @@ import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexOnAccent
 
 data class StarterTemplate(
+    val planId: String,
     val title: String,
     val description: String,
     val exerciseCount: Int
@@ -82,10 +83,10 @@ fun WorkoutPlansScreen(
 
     val starterTemplates = remember {
         listOf(
-            StarterTemplate("Push Day", "Chest, Shoulders & Triceps focus", 4),
-            StarterTemplate("Pull Day", "Back & Biceps focus", 4),
-            StarterTemplate("Legs & Core", "Quads, Hamstrings & Calves", 4),
-            StarterTemplate("Upper Body", "Chest, Back & Arms Hypertrophy", 5)
+            StarterTemplate("starter_push", "Push Day", "Chest, Shoulders & Triceps focus", 4),
+            StarterTemplate("starter_pull", "Pull Day", "Back & Biceps focus", 4),
+            StarterTemplate("starter_legs", "Legs & Core", "Quads, Hamstrings & Calves", 4),
+            StarterTemplate("starter_upper", "Upper Body", "Chest, Back & Arms Hypertrophy", 5)
         )
     }
 
@@ -217,7 +218,7 @@ fun WorkoutPlansScreen(
                         template = template,
                         onStart = {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            onStartEmptyWorkout()
+                            onStartWorkoutFromPlan(template.planId)
                         }
                     )
                 }

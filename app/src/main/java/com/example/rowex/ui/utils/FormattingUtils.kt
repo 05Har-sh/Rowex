@@ -54,3 +54,39 @@ fun generateSmartWorkoutName(exercises: List<WorkoutExercise>): String {
     val primaryNames = exercises.take(2).map { it.exerciseName }
     return primaryNames.joinToString(" & ")
 }
+
+const val KG_TO_LBS = 2.20462
+const val METERS_PER_MILE = 1609.344
+
+fun kgToDisplayWeight(weightKg: Double, weightUnit: String): Double {
+    return if (weightUnit == "lbs") weightKg * KG_TO_LBS else weightKg
+}
+
+fun displayWeightToKg(displayWeight: Double, weightUnit: String): Double {
+    return if (weightUnit == "lbs") displayWeight / KG_TO_LBS else displayWeight
+}
+
+fun metersToDisplayDistance(meters: Double, distanceUnit: String): Double {
+    return if (distanceUnit == "miles") meters / METERS_PER_MILE else meters / 1000.0
+}
+
+fun displayDistanceToMeters(displayDist: Double, distanceUnit: String): Double {
+    return if (distanceUnit == "miles") displayDist * METERS_PER_MILE else displayDist * 1000.0
+}
+
+fun distanceShortLabel(distanceUnit: String): String {
+    return if (distanceUnit == "miles") "mi" else "km"
+}
+
+fun formatDurationTimer(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hrs = safe / 3600
+    val mins = (safe % 3600) / 60
+    val secs = safe % 60
+    return if (hrs > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+}
+

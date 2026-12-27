@@ -187,11 +187,12 @@ fun HistoryScreen(
                                 contentColor = Color(0xFF111111),
                                 modifier = Modifier.weight(1f)
                             )
+                            val totalVolDisplay = com.example.rowex.ui.utils.kgToDisplayWeight(totalVolumeKg, state.userProfile.weightUnit)
                             // Total Volume Tile: Apricot #FFC699
                             ColoredMetricTile(
                                 label = "Total Volume",
-                                value = formatVolumeCompact(totalVolumeKg),
-                                unit = "kg",
+                                value = formatVolumeCompact(totalVolDisplay),
+                                unit = state.userProfile.weightUnit,
                                 icon = Icons.Default.Bolt,
                                 containerColor = Color(0xFFFFC699), // Apricot #FFC699
                                 contentColor = Color(0xFF111111),

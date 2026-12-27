@@ -10,4 +10,5 @@ interface WorkoutPlanRepository {
     suspend fun duplicatePlan(planId: String)
     suspend fun archivePlan(planId: String, isArchived: Boolean)
     suspend fun deletePlan(planId: String)
+    suspend fun deleteAllPlans()
 }

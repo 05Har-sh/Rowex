@@ -15,14 +15,14 @@ import javax.inject.Inject
 data class OnboardingUiState(
     val currentStep: Int = 0,
     val name: String = "",
-    val topGoal: String = "Build Muscle",
-    val gender: String = "Male",
-    val birthdayDay: Int = 9,
-    val birthdayMonth: String = "Dec",
-    val birthdayYear: Int = 2008,
-    val heightValueCm: Int = 145,
-    val heightFeet: Int = 5,
-    val heightInches: Int = 9,
+    val topGoal: String = "",
+    val gender: String = "",
+    val birthdayDay: Int = 0,
+    val birthdayMonth: String = "",
+    val birthdayYear: Int = 0,
+    val heightValueCm: Int = 0,
+    val heightFeet: Int = 0,
+    val heightInches: Int = 0,
     val heightUnit: String = "cm" // "cm" or "ft_in"
 )
 
@@ -87,20 +87,20 @@ class OnboardingViewModel @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             val heightVal = if (state.heightUnit == "cm") {
-                state.heightValueCm.toDouble()
+                state.heightValueCm.toDouble().takeIf { it > 0 } ?: 0.0
             } else {
-                state.heightFeet * 30.48 + state.heightInches * 2.54
+                (state.heightFeet * 30.48 + state.heightInches * 2.54).takeIf { it > 0 } ?: 0.0
             }
 
             val username = if (state.name.isNotBlank()) {
                 state.name.lowercase().replace(" ", "") + "0012"
             } else {
-                "danny0012"
+                ""
             }
 
             val profile = UserProfile(
                 isOnboardingCompleted = true,
-                name = state.name.ifBlank { "Danny" },
+                name = state.name.trim(),
                 username = username,
                 topGoal = state.topGoal,
                 gender = state.gender,

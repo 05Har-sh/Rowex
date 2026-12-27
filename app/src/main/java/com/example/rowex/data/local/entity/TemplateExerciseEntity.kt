@@ -29,6 +29,8 @@ data class TemplateExerciseEntity(
     val planId: String,
     val exerciseId: String,
     val exerciseNameSnapshot: String,
+    val primaryMuscleGroup: String = "CHEST",
+    val trackingType: String = "WEIGHT_REPS",
     val targetSets: Int = 3,
     val targetRepsMin: Int = 8,
     val targetRepsMax: Int = 12,

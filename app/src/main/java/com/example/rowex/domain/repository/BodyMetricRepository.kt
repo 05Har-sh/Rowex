@@ -7,4 +7,5 @@ interface BodyMetricRepository {
     fun getAllMetrics(): Flow<List<BodyMetricEntity>>
     suspend fun saveMetric(metricType: String, value: Double, unit: String)
     suspend fun deleteMetric(id: String)
+    suspend fun deleteAllMetrics()
 }

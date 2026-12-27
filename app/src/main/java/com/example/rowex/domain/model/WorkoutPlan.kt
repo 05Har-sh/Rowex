@@ -13,6 +13,8 @@ data class TemplateExercise(
     val id: String,
     val exerciseId: String,
     val exerciseName: String,
+    val primaryMuscleGroup: MuscleGroup = MuscleGroup.CHEST,
+    val trackingType: TrackingType = TrackingType.WEIGHT_REPS,
     val targetSets: Int = 3,
     val targetRepsMin: Int = 8,
     val targetRepsMax: Int = 12,

@@ -8,6 +8,7 @@ import com.example.rowex.data.timer.GlobalTimerState
 import com.example.rowex.data.timer.WorkoutTimerManager
 import com.example.rowex.domain.model.*
 import com.example.rowex.domain.repository.ExerciseRepository
+import com.example.rowex.domain.repository.UserPreferencesRepository
 import com.example.rowex.domain.repository.WorkoutPlanRepository
 import com.example.rowex.domain.repository.WorkoutSessionRepository
 import com.example.rowex.service.ActiveWorkoutService
@@ -22,7 +23,9 @@ data class ActiveWorkoutUiState(
     val session: WorkoutSession? = null,
     val isLoading: Boolean = false,
     val isFinished: Boolean = false,
-    val timerState: GlobalTimerState = GlobalTimerState()
+    val timerState: GlobalTimerState = GlobalTimerState(),
+    val previousSetsByExerciseId: Map<String, List<WorkoutSet>> = emptyMap(),
+    val userProfile: UserProfile = UserProfile()
 )
 
 @HiltViewModel
@@ -30,8 +33,9 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val sessionRepository: WorkoutSessionRepository,
     private val planRepository: WorkoutPlanRepository,
     private val exerciseRepository: ExerciseRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     val timerManager: WorkoutTimerManager,
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -41,18 +45,30 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val _sessionState = MutableStateFlow<WorkoutSession?>(null)
     private val _isLoading = MutableStateFlow(true)
     private val _isFinished = MutableStateFlow(false)
+    private val _previousSets = MutableStateFlow<Map<String, List<WorkoutSet>>>(emptyMap())
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         _sessionState,
         _isLoading,
         _isFinished,
-        timerManager.timerState
-    ) { session, isLoading, isFinished, timerState ->
+        timerManager.timerState,
+        _previousSets,
+        userPreferencesRepository.userProfile
+    ) { values ->
+        val session = values[0] as WorkoutSession?
+        val isLoading = values[1] as Boolean
+        val isFinished = values[2] as Boolean
+        val timerState = values[3] as GlobalTimerState
+        @Suppress("UNCHECKED_CAST")
+        val prevSets = values[4] as Map<String, List<WorkoutSet>>
+        val profile = values[5] as UserProfile
         ActiveWorkoutUiState(
             session = session,
             isLoading = isLoading,
             isFinished = isFinished,
-            timerState = timerState
+            timerState = timerState,
+            previousSetsByExerciseId = prevSets,
+            userProfile = profile
         )
     }.stateIn(
         scope = viewModelScope,
@@ -66,10 +82,13 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private fun loadOrStartSession() {
         viewModelScope.launch {
+            val profile = userPreferencesRepository.userProfile.first()
             if (sessionId != null) {
                 val existing = sessionRepository.getSessionById(sessionId)
                 if (existing != null) {
                     _sessionState.value = existing
+                    loadPreviousSetsForSession(existing)
+                    syncCardioTimersForSession(existing)
                     _isLoading.value = false
                     ActiveWorkoutService.startService(context)
                     return@launch
@@ -79,6 +98,8 @@ class ActiveWorkoutViewModel @Inject constructor(
             val active = sessionRepository.getActiveSession()
             if (active != null) {
                 _sessionState.value = active
+                loadPreviousSetsForSession(active)
+                syncCardioTimersForSession(active)
                 _isLoading.value = false
                 ActiveWorkoutService.startService(context)
                 return@launch
@@ -91,25 +112,61 @@ class ActiveWorkoutViewModel @Inject constructor(
                 val plan = planRepository.getWorkoutPlanById(templateId)
                 sessionName = plan?.name ?: "Workout"
                 exercises = plan?.exercises?.mapIndexed { index, templateEx ->
-                    WorkoutExercise(
-                        id = UUID.randomUUID().toString(),
-                        sessionId = "",
-                        exerciseId = templateEx.exerciseId,
-                        exerciseName = templateEx.exerciseName,
-                        primaryMuscleGroup = MuscleGroup.CHEST,
-                        trackingType = TrackingType.WEIGHT_REPS,
-                        orderIndex = index,
-                        sets = (1..templateEx.targetSets).map { setNum ->
+                    val catalogEx = exerciseRepository.getExerciseById(templateEx.exerciseId)
+                    val resolvedMuscle = catalogEx?.primaryMuscleGroup ?: MuscleGroup.CHEST
+                    val resolvedTracking = catalogEx?.trackingType ?: TrackingType.WEIGHT_REPS
+                    val resolvedMultiplier = catalogEx?.volumeMultiplier ?: 1
+                    val isCardioOrDuration = resolvedTracking.name.startsWith("CARDIO") ||
+                        resolvedTracking == TrackingType.DURATION
+                    val prevSets = sessionRepository.getPreviousCompletedSets(templateEx.exerciseId)
+
+                    val sets = if (isCardioOrDuration) {
+                        listOf(
+                            WorkoutSet(
+                                id = UUID.randomUUID().toString(),
+                                workoutExerciseId = "",
+                                setNumber = 1,
+                                durationSeconds = prevSets.firstOrNull()?.durationSeconds,
+                                distanceMeters = prevSets.firstOrNull()?.distanceMeters,
+                                setType = SetType.WORKING,
+                                isCompleted = false
+                            )
+                        )
+                    } else {
+                        (1..templateEx.targetSets.coerceAtLeast(1)).map { setNum ->
+                            val prevSet = prevSets.firstOrNull { it.setNumber == setNum }
+                                ?: prevSets.getOrNull(setNum - 1)
+                            val initialWeight = templateEx.suggestedWeightKg
+                                ?: if (profile.autoFillPreviousSets) prevSet?.weightKg else null
+                            val initialReps = if (templateEx.targetRepsMin > 0) {
+                                templateEx.targetRepsMin
+                            } else if (profile.autoFillPreviousSets) {
+                                prevSet?.reps
+                            } else null
+
                             WorkoutSet(
                                 id = UUID.randomUUID().toString(),
                                 workoutExerciseId = "",
                                 setNumber = setNum,
-                                weightKg = templateEx.suggestedWeightKg,
-                                reps = templateEx.targetRepsMin,
+                                weightKg = initialWeight,
+                                reps = initialReps,
                                 setType = SetType.WORKING,
                                 isCompleted = false
                             )
                         }
+                    }
+
+                    WorkoutExercise(
+                        id = UUID.randomUUID().toString(),
+                        sessionId = "",
+                        exerciseId = templateEx.exerciseId,
+                        exerciseName = catalogEx?.name ?: templateEx.exerciseName,
+                        primaryMuscleGroup = resolvedMuscle,
+                        trackingType = resolvedTracking,
+                        volumeMultiplier = resolvedMultiplier,
+                        orderIndex = index,
+                        notes = templateEx.notes,
+                        sets = sets
                     )
                 } ?: emptyList()
             } else {
@@ -120,8 +177,32 @@ class ActiveWorkoutViewModel @Inject constructor(
             val newId = sessionRepository.startSession(sessionName, templateId, exercises)
             val startedSession = sessionRepository.getSessionById(newId)
             _sessionState.value = startedSession
+            startedSession?.let {
+                loadPreviousSetsForSession(it)
+                syncCardioTimersForSession(it)
+            }
             _isLoading.value = false
             ActiveWorkoutService.startService(context)
+        }
+    }
+
+    private suspend fun loadPreviousSetsForSession(session: WorkoutSession) {
+        val updatedMap = _previousSets.value.toMutableMap()
+        for (ex in session.exercises) {
+            updatedMap[ex.exerciseId] = sessionRepository.getPreviousCompletedSets(ex.exerciseId, session.id)
+        }
+        _previousSets.value = updatedMap
+    }
+
+    private fun syncCardioTimersForSession(session: WorkoutSession) {
+        val cardioPairs = session.exercises
+            .filter { it.trackingType.name.startsWith("CARDIO") || it.trackingType == TrackingType.DURATION }
+            .map { ex ->
+                val persistedSecs = ex.sets.firstOrNull()?.durationSeconds ?: 0
+                ex.id to persistedSecs
+            }
+        if (cardioPairs.isNotEmpty()) {
+            timerManager.syncCardioTimers(cardioPairs)
         }
     }
 
@@ -165,61 +246,186 @@ class ActiveWorkoutViewModel @Inject constructor(
         timerManager.resetTimer()
     }
 
-    fun toggleSetCompletion(set: WorkoutSet, weight: Double?, reps: Int?) {
+    fun toggleCardioTimer(exercise: WorkoutExercise) {
         viewModelScope.launch {
+            val newAccumulated = timerManager.toggleCardioTimer(exercise.id)
+            val set = exercise.sets.firstOrNull() ?: return@launch
             val updated = set.copy(
-                isCompleted = !set.isCompleted,
-                weightKg = weight ?: set.weightKg,
-                reps = reps ?: set.reps,
-                completedAtMs = if (!set.isCompleted) System.currentTimeMillis() else null
+                durationSeconds = newAccumulated,
+                isCompleted = set.isCompleted || newAccumulated > 0,
+                completedAtMs = if (newAccumulated > 0) System.currentTimeMillis() else set.completedAtMs
             )
             sessionRepository.updateSet(updated)
-            refreshSession()
+            updateSetInState(updated)
         }
     }
 
-    fun updateSetValues(set: WorkoutSet, weight: Double?, reps: Int?, setType: SetType = set.setType) {
+    fun updateCardioSet(
+        exerciseId: String,
+        set: WorkoutSet,
+        durationSeconds: Int? = set.durationSeconds,
+        distanceMeters: Double? = set.distanceMeters,
+        rpe: Float? = set.rpe,
+        inclinePct: Float? = set.inclinePct,
+        avgHr: Int? = set.avgHr,
+        avgWatts: Int? = set.avgWatts,
+        resistanceLevel: Int? = set.resistanceLevel,
+        laps: Int? = set.laps,
+        floors: Int? = set.floors,
+        rounds: Int? = set.rounds,
+        isCompleted: Boolean = set.isCompleted
+    ) {
         viewModelScope.launch {
+            if (durationSeconds != null) {
+                timerManager.setCardioSeconds(exerciseId, durationSeconds)
+            }
             val updated = set.copy(
-                weightKg = weight,
-                reps = reps,
-                setType = setType
+                durationSeconds = durationSeconds,
+                distanceMeters = distanceMeters,
+                rpe = rpe,
+                inclinePct = inclinePct,
+                avgHr = avgHr,
+                avgWatts = avgWatts,
+                resistanceLevel = resistanceLevel,
+                laps = laps,
+                floors = floors,
+                rounds = rounds,
+                isCompleted = isCompleted,
+                completedAtMs = if (isCompleted) (set.completedAtMs ?: System.currentTimeMillis()) else null
             )
             sessionRepository.updateSet(updated)
-            _sessionState.value?.let { session ->
-                val updatedExercises = session.exercises.map { exercise ->
-                    if (exercise.id == set.workoutExerciseId) {
-                        exercise.copy(
-                            sets = exercise.sets.map { s -> if (s.id == set.id) updated else s }
-                        )
-                    } else exercise
+            updateSetInState(updated)
+        }
+    }
+
+    fun toggleSetCompletion(
+        exercise: WorkoutExercise,
+        set: WorkoutSet,
+        weightKg: Double?,
+        reps: Int?,
+        durationSeconds: Int? = set.durationSeconds,
+        rpe: Float? = set.rpe
+    ) {
+        viewModelScope.launch {
+            val markingComplete = !set.isCompleted
+            val updated = set.copy(
+                isCompleted = markingComplete,
+                weightKg = weightKg ?: set.weightKg,
+                reps = reps ?: set.reps,
+                durationSeconds = durationSeconds ?: set.durationSeconds,
+                rpe = rpe ?: set.rpe,
+                completedAtMs = if (markingComplete) System.currentTimeMillis() else null
+            )
+            sessionRepository.updateSet(updated)
+            updateSetInState(updated)
+
+            if (markingComplete && !exercise.trackingType.name.startsWith("CARDIO")) {
+                val profile = userPreferencesRepository.userProfile.first()
+                if (profile.autoStartRestTimer) {
+                    val catalogEx = exerciseRepository.getExerciseById(exercise.exerciseId)
+                    val restSec = (catalogEx?.defaultRestSec?.takeIf { it > 0 } ?: profile.defaultRestSeconds)
+                        .coerceAtLeast(15)
+                    timerManager.startRestTimer(exercise.exerciseName, restSec)
                 }
-                _sessionState.value = session.copy(exercises = updatedExercises)
             }
+        }
+    }
+
+    fun updateSetValues(
+        set: WorkoutSet,
+        weightKg: Double?,
+        reps: Int?,
+        setType: SetType = set.setType,
+        durationSeconds: Int? = set.durationSeconds,
+        distanceMeters: Double? = set.distanceMeters,
+        rpe: Float? = set.rpe
+    ) {
+        viewModelScope.launch {
+            val updated = set.copy(
+                weightKg = weightKg,
+                reps = reps,
+                setType = setType,
+                durationSeconds = durationSeconds,
+                distanceMeters = distanceMeters,
+                rpe = rpe
+            )
+            sessionRepository.updateSet(updated)
+            updateSetInState(updated)
+        }
+    }
+
+    private fun updateSetInState(updated: WorkoutSet) {
+        _sessionState.value?.let { session ->
+            val updatedExercises = session.exercises.map { exercise ->
+                if (exercise.id == updated.workoutExerciseId) {
+                    exercise.copy(
+                        sets = exercise.sets.map { s -> if (s.id == updated.id) updated else s }
+                    )
+                } else exercise
+            }
+            _sessionState.value = session.copy(exercises = updatedExercises)
         }
     }
 
     fun addExercises(exerciseIds: List<String>) {
         viewModelScope.launch {
             val currentSessionId = _sessionState.value?.id ?: return@launch
+            val profile = userPreferencesRepository.userProfile.first()
             val exercises = exerciseRepository.getAllExercises().firstOrNull().orEmpty()
                 .filter { it.id in exerciseIds }
             sessionRepository.addExercises(currentSessionId, exercises)
-            refreshSession()
+            val refreshed = sessionRepository.getSessionById(currentSessionId)
+            if (refreshed != null) {
+                loadPreviousSetsForSession(refreshed)
+                if (profile.autoFillPreviousSets) {
+                    val prevMap = _previousSets.value
+                    for (ex in refreshed.exercises) {
+                        if (ex.exerciseId in exerciseIds) {
+                            val firstSet = ex.sets.firstOrNull()
+                            val prevFirst = prevMap[ex.exerciseId]?.firstOrNull()
+                            if (firstSet != null && prevFirst != null &&
+                                firstSet.weightKg == null && firstSet.reps == null && firstSet.durationSeconds == null
+                            ) {
+                                sessionRepository.updateSet(
+                                    firstSet.copy(
+                                        weightKg = prevFirst.weightKg,
+                                        reps = prevFirst.reps,
+                                        durationSeconds = prevFirst.durationSeconds,
+                                        distanceMeters = prevFirst.distanceMeters
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                val latest = sessionRepository.getSessionById(currentSessionId)
+                _sessionState.value = latest
+                latest?.let(::syncCardioTimersForSession)
+            }
         }
     }
 
     fun addSet(exercise: WorkoutExercise) {
         viewModelScope.launch {
+            val nextSetNum = (exercise.sets.maxOfOrNull { it.setNumber } ?: 0) + 1
             val previousSet = exercise.sets.lastOrNull()
+            val prevSessionSet = _previousSets.value[exercise.exerciseId]?.let { prevList ->
+                prevList.firstOrNull { it.setNumber == nextSetNum } ?: prevList.getOrNull(nextSetNum - 1)
+            }
+            val profile = userPreferencesRepository.userProfile.first()
+            val initialWeight = previousSet?.weightKg
+                ?: if (profile.autoFillPreviousSets) prevSessionSet?.weightKg else null
+            val initialReps = previousSet?.reps
+                ?: if (profile.autoFillPreviousSets) prevSessionSet?.reps else null
+
             sessionRepository.addSet(
                 exercise.id,
                 WorkoutSet(
                     id = UUID.randomUUID().toString(),
                     workoutExerciseId = exercise.id,
-                    setNumber = (exercise.sets.maxOfOrNull { it.setNumber } ?: 0) + 1,
-                    weightKg = previousSet?.weightKg,
-                    reps = previousSet?.reps,
+                    setNumber = nextSetNum,
+                    weightKg = initialWeight,
+                    reps = initialReps,
                     setType = SetType.WORKING
                 )
             )
@@ -250,12 +456,33 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    private suspend fun flushActiveCardioTimers() {
+        val session = _sessionState.value ?: return
+        for (ex in session.exercises) {
+            if (ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION) {
+                val elapsed = timerManager.getCardioElapsedSecs(ex.id)
+                val firstSet = ex.sets.firstOrNull()
+                if (firstSet != null && (elapsed > 0 || (firstSet.distanceMeters ?: 0.0) > 0.0)) {
+                    val updated = firstSet.copy(
+                        durationSeconds = elapsed.takeIf { it > 0 } ?: firstSet.durationSeconds,
+                        isCompleted = true,
+                        completedAtMs = firstSet.completedAtMs ?: System.currentTimeMillis()
+                    )
+                    sessionRepository.updateSet(updated)
+                }
+            }
+        }
+    }
+
     fun saveWorkout(name: String, notes: String) {
         viewModelScope.launch {
             val currentSessionId = _sessionState.value?.id ?: return@launch
+            flushActiveCardioTimers()
             sessionRepository.updateSessionDetails(currentSessionId, name.trim(), notes.trim())
             sessionRepository.updateSessionStatus(currentSessionId, SessionStatus.COMPLETED)
             refreshSession()
+            timerManager.clearCardioTimers()
+            timerManager.skipRestTimer()
             ActiveWorkoutService.stopService(context)
             _isFinished.value = true
         }
@@ -264,7 +491,10 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun finishWorkout() {
         viewModelScope.launch {
             _sessionState.value?.id?.let { id ->
+                flushActiveCardioTimers()
                 sessionRepository.updateSessionStatus(id, SessionStatus.COMPLETED)
+                timerManager.clearCardioTimers()
+                timerManager.skipRestTimer()
                 ActiveWorkoutService.stopService(context)
                 _isFinished.value = true
             }
@@ -276,6 +506,8 @@ class ActiveWorkoutViewModel @Inject constructor(
             _sessionState.value?.id?.let { id ->
                 sessionRepository.deleteSession(id)
                 _sessionState.value = null
+                timerManager.clearCardioTimers()
+                timerManager.skipRestTimer()
                 ActiveWorkoutService.stopService(context)
                 _isFinished.value = true
             }

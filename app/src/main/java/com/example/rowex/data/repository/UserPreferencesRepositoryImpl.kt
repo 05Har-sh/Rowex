@@ -44,37 +44,44 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         val REST_TIMER_NOTIF = booleanPreferencesKey("rest_timer_notif")
         val WORKOUT_NOTIF = booleanPreferencesKey("workout_notif")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DEFAULT_REST_SECONDS = intPreferencesKey("default_rest_seconds")
+        val AUTO_START_REST_TIMER = booleanPreferencesKey("auto_start_rest_timer")
+        val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
+        val SOUND_AND_HAPTICS = booleanPreferencesKey("sound_and_haptics")
+        val DEFAULT_BARBELL_KG = doublePreferencesKey("default_barbell_kg")
+        val AUTO_FILL_PREVIOUS_SETS = booleanPreferencesKey("auto_fill_previous_sets")
     }
 
     override val userProfile: Flow<UserProfile> = context.dataStore.data
         .map { prefs ->
             val name = prefs[PreferencesKeys.NAME] ?: ""
-            val rawUsername = prefs[PreferencesKeys.USERNAME] ?: ""
-            val username = when {
-                rawUsername.isNotBlank() -> rawUsername
-                name.isNotBlank() -> name.lowercase().replace(" ", "") + "0012"
-                else -> "danny0012"
-            }
+            val username = prefs[PreferencesKeys.USERNAME] ?: ""
             UserProfile(
                 isOnboardingCompleted = prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] ?: false,
                 name = name,
                 username = username,
                 bio = prefs[PreferencesKeys.BIO] ?: "",
                 link = prefs[PreferencesKeys.LINK] ?: "",
-                topGoal = prefs[PreferencesKeys.TOP_GOAL] ?: "Build Muscle",
-                gender = prefs[PreferencesKeys.GENDER] ?: "Male",
-                birthdayDay = prefs[PreferencesKeys.BIRTHDAY_DAY] ?: 4,
-                birthdayMonth = prefs[PreferencesKeys.BIRTHDAY_MONTH] ?: "Dec",
-                birthdayYear = prefs[PreferencesKeys.BIRTHDAY_YEAR] ?: 2008,
-                heightValue = prefs[PreferencesKeys.HEIGHT_VALUE] ?: 192.0,
+                topGoal = prefs[PreferencesKeys.TOP_GOAL] ?: "",
+                gender = prefs[PreferencesKeys.GENDER] ?: "",
+                birthdayDay = prefs[PreferencesKeys.BIRTHDAY_DAY] ?: 0,
+                birthdayMonth = prefs[PreferencesKeys.BIRTHDAY_MONTH] ?: "",
+                birthdayYear = prefs[PreferencesKeys.BIRTHDAY_YEAR] ?: 0,
+                heightValue = prefs[PreferencesKeys.HEIGHT_VALUE] ?: 0.0,
                 heightUnit = prefs[PreferencesKeys.HEIGHT_UNIT] ?: "cm",
-                weightValue = prefs[PreferencesKeys.WEIGHT_VALUE] ?: 75.0,
+                weightValue = prefs[PreferencesKeys.WEIGHT_VALUE] ?: 0.0,
                 weightUnit = prefs[PreferencesKeys.WEIGHT_UNIT] ?: "kg",
                 distanceUnit = prefs[PreferencesKeys.DISTANCE_UNIT] ?: "kilometers",
                 notificationsEnabled = prefs[PreferencesKeys.NOTIFICATIONS_ENABLED] ?: true,
                 restTimerNotification = prefs[PreferencesKeys.REST_TIMER_NOTIF] ?: true,
                 workoutNotification = prefs[PreferencesKeys.WORKOUT_NOTIF] ?: true,
-                themeMode = prefs[PreferencesKeys.THEME_MODE] ?: "Dark"
+                themeMode = prefs[PreferencesKeys.THEME_MODE] ?: "Dark",
+                defaultRestSeconds = prefs[PreferencesKeys.DEFAULT_REST_SECONDS] ?: 90,
+                autoStartRestTimer = prefs[PreferencesKeys.AUTO_START_REST_TIMER] ?: true,
+                keepScreenAwake = prefs[PreferencesKeys.KEEP_SCREEN_AWAKE] ?: true,
+                soundAndHapticsEnabled = prefs[PreferencesKeys.SOUND_AND_HAPTICS] ?: true,
+                defaultBarbellKg = prefs[PreferencesKeys.DEFAULT_BARBELL_KG] ?: 20.0,
+                autoFillPreviousSets = prefs[PreferencesKeys.AUTO_FILL_PREVIOUS_SETS] ?: true
             )
         }
 
@@ -99,6 +106,12 @@ class UserPreferencesRepositoryImpl @Inject constructor(
             prefs[PreferencesKeys.REST_TIMER_NOTIF] = profile.restTimerNotification
             prefs[PreferencesKeys.WORKOUT_NOTIF] = profile.workoutNotification
             prefs[PreferencesKeys.THEME_MODE] = profile.themeMode
+            prefs[PreferencesKeys.DEFAULT_REST_SECONDS] = profile.defaultRestSeconds
+            prefs[PreferencesKeys.AUTO_START_REST_TIMER] = profile.autoStartRestTimer
+            prefs[PreferencesKeys.KEEP_SCREEN_AWAKE] = profile.keepScreenAwake
+            prefs[PreferencesKeys.SOUND_AND_HAPTICS] = profile.soundAndHapticsEnabled
+            prefs[PreferencesKeys.DEFAULT_BARBELL_KG] = profile.defaultBarbellKg
+            prefs[PreferencesKeys.AUTO_FILL_PREVIOUS_SETS] = profile.autoFillPreviousSets
         }
     }
 
@@ -113,6 +126,13 @@ class UserPreferencesRepositoryImpl @Inject constructor(
             prefs[PreferencesKeys.NAME] = name
             val username = name.lowercase().replace(" ", "") + "0012"
             prefs[PreferencesKeys.USERNAME] = username
+        }
+    }
+
+    override suspend fun clearAllPreferences() {
+        context.dataStore.edit { prefs ->
+            prefs.clear()
+            prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = true
         }
     }
 }

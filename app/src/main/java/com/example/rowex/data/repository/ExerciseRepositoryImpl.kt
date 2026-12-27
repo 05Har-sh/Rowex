@@ -41,10 +41,17 @@ class ExerciseRepositoryImpl @Inject constructor(
     }
 
     private fun ExerciseEntity.toDomain(): Exercise {
+        val priMusclesList = if (primaryMuscles.isBlank()) emptyList() else primaryMuscles.split(",").map { it.trim() }
         val secondaryList = if (secondaryMuscles.isBlank()) emptyList() else secondaryMuscles.split(",").mapNotNull {
-            try { MuscleGroup.valueOf(it.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { null }
+            val normalized = it.trim().uppercase().replace(" ", "_")
+            when {
+                normalized == "ARMS" -> MuscleGroup.BICEPS
+                normalized == "TRICEPS" -> MuscleGroup.TRICEPS
+                normalized == "BICEPS" -> MuscleGroup.BICEPS
+                else -> try { MuscleGroup.valueOf(normalized) } catch (e: Exception) { null }
+            }
         }
-        val primary = try { MuscleGroup.valueOf(primaryMuscleGroup.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { MuscleGroup.CHEST }
+        val primary = parseMuscleGroup(primaryMuscleGroup, priMusclesList)
         val eq = try { EquipmentCategory.valueOf(equipment.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { EquipmentCategory.BARBELL }
         val cat = try { ExerciseCategory.valueOf(category.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { ExerciseCategory.CHEST }
         val track = try { TrackingType.valueOf(trackingType.trim()) } catch (e: Exception) { TrackingType.WEIGHT_REPS }
@@ -52,7 +59,6 @@ class ExerciseRepositoryImpl @Inject constructor(
         val diff = try { Difficulty.valueOf(difficulty.trim()) } catch (e: Exception) { Difficulty.BEG }
 
         val aliasList = if (aliases.isBlank()) emptyList() else aliases.split(",").map { it.trim() }
-        val priMusclesList = if (primaryMuscles.isBlank()) emptyList() else primaryMuscles.split(",").map { it.trim() }
         val altList = if (alternativeIds.isBlank()) emptyList() else alternativeIds.split(",").map { it.trim() }
 
         return Exercise(
@@ -80,5 +86,21 @@ class ExerciseRepositoryImpl @Inject constructor(
             alternativeIds = altList,
             isCustom = isCustom
         )
+    }
+
+    private fun parseMuscleGroup(rawCategory: String, primaryMuscles: List<String>): MuscleGroup {
+        val normalized = rawCategory.trim().uppercase().replace(" ", "_")
+        if (normalized == "ARMS") {
+            return if (primaryMuscles.any { it.contains("Triceps", ignoreCase = true) }) {
+                MuscleGroup.TRICEPS
+            } else {
+                MuscleGroup.BICEPS
+            }
+        }
+        return try {
+            MuscleGroup.valueOf(normalized)
+        } catch (e: Exception) {
+            MuscleGroup.CHEST
+        }
     }
 }

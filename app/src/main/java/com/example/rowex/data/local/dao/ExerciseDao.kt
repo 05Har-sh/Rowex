@@ -1,9 +1,8 @@
 package com.example.rowex.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.example.rowex.data.local.entity.ExerciseEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -27,12 +26,21 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE isFavorite = 1")
     fun getFavoriteExercises(): Flow<List<ExerciseEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun insertExercisesIgnore(exercises: List<ExerciseEntity>)
+
+    @Upsert
     suspend fun insertExercises(exercises: List<ExerciseEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertExercise(exercise: ExerciseEntity)
 
     @Query("UPDATE exercises SET isFavorite = :isFavorite WHERE id = :exerciseId")
     suspend fun updateFavoriteStatus(exerciseId: String, isFavorite: Boolean)
+
+    @Query("DELETE FROM exercises WHERE isCustom = 1")
+    suspend fun deleteCustomExercises()
+
+    @Query("UPDATE exercises SET isFavorite = 0, isRecentlyUsed = 0")
+    suspend fun resetExerciseUserFlags()
 }

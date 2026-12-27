@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,29 +44,71 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rowex.ui.components.formatWeight
 import com.example.rowex.ui.theme.RowexAccent
 import com.example.rowex.ui.theme.RowexBorder
 import com.example.rowex.ui.theme.RowexField
 import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexSurface
+import com.example.rowex.ui.utils.kgToDisplayWeight
 import java.util.Locale
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlateCalculatorSheet(
     initialTargetKg: Double = 60.0,
+    weightUnit: String = "kg",
+    defaultBarKg: Double = 20.0,
     onDismiss: () -> Unit
 ) {
-    var barWeightKg by remember { mutableDoubleStateOf(20.0) }
-    var targetWeightInput by remember { mutableStateOf(initialTargetKg.toInt().toString()) }
+    val isLbs = weightUnit == "lbs"
+    val defaultDisplayBar = remember(isLbs, defaultBarKg) {
+        if (isLbs) {
+            when {
+                defaultBarKg <= 10.5 -> 25.0
+                defaultBarKg <= 16.0 -> 35.0
+                else -> 45.0
+            }
+        } else {
+            defaultBarKg
+        }
+    }
+    val initialDisplayTarget = remember(initialTargetKg, isLbs) {
+        val raw = kgToDisplayWeight(initialTargetKg, weightUnit)
+        if (isLbs) (raw / 5.0).roundToInt() * 5 else raw.roundToInt()
+    }
 
-    val targetKg = targetWeightInput.toDoubleOrNull() ?: 0.0
-    val weightPerSide = ((targetKg - barWeightKg) / 2.0).coerceAtLeast(0.0)
+    var barWeight by remember(defaultDisplayBar) { mutableDoubleStateOf(defaultDisplayBar) }
+    var targetWeightInput by remember(initialDisplayTarget) { mutableStateOf(initialDisplayTarget.toString()) }
 
-    val availablePlates = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
-    val platesPerSide = remember(weightPerSide) {
-        var rem = weightPerSide
+    val targetWeight = targetWeightInput.toDoubleOrNull() ?: 0.0
+    val weightPerSide = ((targetWeight - barWeight) / 2.0).coerceAtLeast(0.0)
+
+    val availablePlates = remember(isLbs) {
+        if (isLbs) listOf(45.0, 35.0, 25.0, 10.0, 5.0, 2.5)
+        else listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+    }
+
+    val barOptions = remember(isLbs) {
+        if (isLbs) {
+            listOf(
+                45.0 to "45 lb (Olympic)",
+                35.0 to "35 lb (Women)",
+                25.0 to "25 lb (EZ-Bar)"
+            )
+        } else {
+            listOf(
+                20.0 to "20 kg (Olympic)",
+                15.0 to "15 kg (Women)",
+                10.0 to "10 kg (EZ-Bar)"
+            )
+        }
+    }
+
+    val platesPerSide = remember(weightPerSide, availablePlates) {
+        var rem = weightPerSide + 1e-6
         val result = mutableListOf<Double>()
         for (plate in availablePlates) {
             while (rem >= plate) {
@@ -128,7 +171,7 @@ fun PlateCalculatorSheet(
                             ) {
                                 if (targetWeightInput.isEmpty()) {
                                     Text(
-                                        text = "Target Weight (KG)",
+                                        text = "Target Weight (${weightUnit.uppercase()})",
                                         style = TextStyle(
                                             color = RowexMuted,
                                             fontSize = 20.sp,
@@ -153,14 +196,14 @@ fun PlateCalculatorSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(20.0 to "20 kg (Olympic)", 15.0 to "15 kg (Women)", 10.0 to "10 kg (EZ-Bar)").forEach { (w, label) ->
-                    val isSelected = barWeightKg == w
+                barOptions.forEach { (w, label) ->
+                    val isSelected = barWeight == w
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (isSelected) RowexAccent else RowexField)
                             .border(1.dp, if (isSelected) RowexAccent else RowexBorder, RoundedCornerShape(50))
-                            .clickable { barWeightKg = w }
+                            .clickable { barWeight = w }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -193,7 +236,7 @@ fun PlateCalculatorSheet(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "${String.format(Locale.US, "%.1f", weightPerSide)} kg",
+                        text = "${String.format(Locale.US, "%.1f", weightPerSide)} $weightUnit",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = RowexAccent
@@ -209,13 +252,15 @@ fun PlateCalculatorSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             platesPerSide.forEach { p ->
-                                val (pColor, pTextColor, pSize) = when (p) {
-                                    25.0 -> Triple(Color(0xFFEF4444), Color.White, 38.dp)
-                                    20.0 -> Triple(Color(0xFF3B82F6), Color.White, 34.dp)
-                                    15.0 -> Triple(Color(0xFFEAB308), Color(0xFF111111), 30.dp)
-                                    10.0 -> Triple(Color(0xFF22C55E), Color(0xFF111111), 26.dp)
-                                    5.0 -> Triple(Color(0xFFF97316), Color.White, 22.dp)
-                                    else -> Triple(Color(0xFF9CA3AF), Color(0xFF111111), 18.dp)
+                                val (pColor, pTextColor, pSize) = when {
+                                    p >= 45.0 -> Triple(Color(0xFF3B82F6), Color.White, 38.dp)
+                                    p >= 35.0 -> Triple(Color(0xFFEAB308), Color(0xFF111111), 34.dp)
+                                    p >= 25.0 -> Triple(Color(0xFFEF4444), Color.White, 32.dp)
+                                    p >= 20.0 -> Triple(Color(0xFF3B82F6), Color.White, 30.dp)
+                                    p >= 15.0 -> Triple(Color(0xFFEAB308), Color(0xFF111111), 28.dp)
+                                    p >= 10.0 -> Triple(Color(0xFF22C55E), Color(0xFF111111), 26.dp)
+                                    p >= 5.0 -> Triple(Color(0xFFF97316), Color.White, 22.dp)
+                                    else -> Triple(Color(0xFF9CA3AF), Color(0xFF111111), 20.dp)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -225,7 +270,7 @@ fun PlateCalculatorSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = if (p % 1.0 == 0.0) "${p.toInt()}" else "$p",
+                                        text = formatWeight(p),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = pTextColor

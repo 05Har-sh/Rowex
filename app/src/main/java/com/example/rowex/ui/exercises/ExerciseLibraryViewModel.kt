@@ -50,14 +50,14 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
         val mCounts = muscleCategories.associateWith { mCat ->
             if (mCat == "All Muscles") muscleBase.size
-            else muscleBase.count { it.primaryMuscleGroup.displayName.equals(mCat, ignoreCase = true) }
+            else muscleBase.count { matchesMuscleCategory(it.primaryMuscleGroup.displayName, mCat) }
         }
 
         // Equipment Counts (query + favs + muscle, ignoring equipment)
         val equipBase = rawExercises.filter { ex ->
             val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.displayName.contains(query, ignoreCase = true)
             val matchesFav = !favs || ex.isFavorite
-            val matchesMuscle = muscle == null || ex.primaryMuscleGroup.displayName.equals(muscle, ignoreCase = true)
+            val matchesMuscle = muscle == null || matchesMuscleCategory(ex.primaryMuscleGroup.displayName, muscle)
             matchesQuery && matchesFav && matchesMuscle
         }
         val eCounts = equipmentCategories.associateWith { eCat ->
@@ -70,7 +70,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         val filtered = rawExercises.filter { ex ->
             val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true) || ex.primaryMuscleGroup.displayName.contains(query, ignoreCase = true)
             val matchesFav = !favs || ex.isFavorite
-            val matchesMuscle = muscle == null || ex.primaryMuscleGroup.displayName.equals(muscle, ignoreCase = true)
+            val matchesMuscle = muscle == null || matchesMuscleCategory(ex.primaryMuscleGroup.displayName, muscle)
             val matchesEquip = equip == null || ex.equipment.displayName.equals(equip, ignoreCase = true) || (equip == "Other" && isOtherEquipment(ex.equipment.displayName))
             matchesQuery && matchesFav && matchesMuscle && matchesEquip
         }
@@ -123,5 +123,14 @@ class ExerciseLibraryViewModel @Inject constructor(
     private fun isOtherEquipment(eqDisplayName: String): Boolean {
         val standard = setOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell")
         return !standard.contains(eqDisplayName)
+    }
+
+    private fun matchesMuscleCategory(muscleDisplayName: String, selectedCategory: String): Boolean {
+        if (selectedCategory.equals("Arms", ignoreCase = true)) {
+            return muscleDisplayName.equals("Biceps", ignoreCase = true) ||
+                muscleDisplayName.equals("Triceps", ignoreCase = true) ||
+                muscleDisplayName.equals("Arms", ignoreCase = true)
+        }
+        return muscleDisplayName.equals(selectedCategory, ignoreCase = true)
     }
 }

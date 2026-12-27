@@ -34,8 +34,8 @@ import org.json.JSONObject
         WorkoutSetEntity::class,
         BodyMetricEntity::class
     ],
-    version = 2,
-    exportSchema = false
+    version = 3,
+    exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -86,6 +86,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE template_exercises ADD COLUMN primaryMuscleGroup TEXT NOT NULL DEFAULT 'CHEST'")
+                db.execSQL("ALTER TABLE template_exercises ADD COLUMN trackingType TEXT NOT NULL DEFAULT 'WEIGHT_REPS'")
+            }
+        }
+
         fun getDatabase(
             context: Context,
             scope: CoroutineScope
@@ -96,9 +103,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "rowex_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(AppDatabaseCallback(context.applicationContext, scope))
-                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
 
@@ -177,7 +183,7 @@ abstract class AppDatabase : RoomDatabase() {
                 }
 
                 if (entitiesToInsert.isNotEmpty()) {
-                    dao.insertExercises(entitiesToInsert)
+                    dao.insertExercisesIgnore(entitiesToInsert)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
