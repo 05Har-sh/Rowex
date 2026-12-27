@@ -21,4 +21,6 @@ interface WorkoutSessionRepository {
     suspend fun reorderExercises(exercises: List<WorkoutExercise>)
     suspend fun removeExercise(exerciseId: String)
     suspend fun deleteSession(sessionId: String)
+    suspend fun deleteAllSessions()
+    suspend fun getPreviousCompletedSets(exerciseId: String, currentSessionId: String? = null): List<WorkoutSet>
 }

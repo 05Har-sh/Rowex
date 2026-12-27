@@ -35,5 +35,21 @@ data class WorkoutSet(
     val setType: SetType = SetType.WORKING,
     val isCompleted: Boolean = false,
     val completedAtMs: Long? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val rpe: Float? = null,
+    val elevationMeters: Double? = null,
+    val inclinePct: Float? = null,
+    val resistanceLevel: Int? = null,
+    val avgHr: Int? = null,
+    val cadence: Int? = null,
+    val avgWatts: Int? = null,
+    val poolLengthMeters: Int? = null,
+    val laps: Int? = null,
+    val strokeType: String? = null,
+    val damper: Int? = null,
+    val floors: Int? = null,
+    val jumps: Int? = null,
+    val rounds: Int? = null,
+    val restSec: Int? = null,
+    val cardioMode: String? = null
 )

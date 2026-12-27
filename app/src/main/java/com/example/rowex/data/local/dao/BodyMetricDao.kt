@@ -17,4 +17,7 @@ interface BodyMetricDao {
 
     @Query("DELETE FROM body_metrics WHERE id = :id")
     suspend fun deleteMetric(id: String)
+
+    @Query("DELETE FROM body_metrics")
+    suspend fun deleteAllMetrics()
 }

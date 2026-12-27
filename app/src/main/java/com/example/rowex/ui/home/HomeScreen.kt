@@ -163,6 +163,7 @@ fun HomeScreen(
                 WeeklyGoalHeroCard(
                     completedCount = state.completedSessionsCountThisWeek,
                     targetGoal = 4,
+                    streakWeeks = state.streakWeeks,
                     nextRoutineName = state.recentPlans.firstOrNull()?.name ?: "Full Body Workout",
                     onStart = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -194,10 +195,11 @@ fun HomeScreen(
                             labelColor = RowexOnLime.copy(alpha = 0.72f),
                             modifier = Modifier.weight(1f)
                         )
+                        val volumeDisplay = com.example.rowex.ui.utils.kgToDisplayWeight(recentVolumeKg, state.userProfile.weightUnit)
                         RowexMetricTile(
                             label = "This Week's Volume",
-                            value = formatVolumeCompact(recentVolumeKg),
-                            unit = "kg",
+                            value = formatVolumeCompact(volumeDisplay),
+                            unit = state.userProfile.weightUnit,
                             icon = Icons.Default.Bolt,
                             accentColor = RowexOnMintAqua,
                             containerColor = RowexMintAqua,
@@ -260,6 +262,7 @@ fun HomeScreen(
 private fun WeeklyGoalHeroCard(
     completedCount: Int,
     targetGoal: Int = 4,
+    streakWeeks: Int,
     nextRoutineName: String,
     onStart: () -> Unit
 ) {
@@ -309,12 +312,14 @@ private fun WeeklyGoalHeroCard(
                                 fontWeight = FontWeight.Bold,
                                 color = RowexOnLavender
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            RowexBadge(
-                                text = "🔥 1 wk streak",
-                                containerColor = RowexOnLavender.copy(alpha = 0.12f),
-                                contentColor = RowexOnLavender
-                            )
+                            if (streakWeeks > 0) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                RowexBadge(
+                                    text = "🔥 $streakWeeks wk${if (streakWeeks == 1) "" else "s"} streak",
+                                    containerColor = RowexOnLavender.copy(alpha = 0.12f),
+                                    contentColor = RowexOnLavender
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(

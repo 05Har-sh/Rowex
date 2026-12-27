@@ -59,4 +59,32 @@ interface WorkoutSessionDao {
 
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
+
+    @Query("DELETE FROM workout_sessions")
+    suspend fun deleteAllSessions()
+
+    @Query(
+        """
+        SELECT ws.* FROM workout_sets ws
+        INNER JOIN workout_exercises we ON ws.workoutExerciseId = we.id
+        WHERE we.exerciseId = :exerciseId
+          AND we.sessionId = (
+              SELECT s2.id FROM workout_sessions s2
+              INNER JOIN workout_exercises we2 ON we2.sessionId = s2.id
+              INNER JOIN workout_sets ws2 ON ws2.workoutExerciseId = we2.id
+              WHERE we2.exerciseId = :exerciseId
+                AND s2.status = 'COMPLETED'
+                AND (:currentSessionId IS NULL OR s2.id != :currentSessionId)
+                AND ws2.isCompleted = 1
+              ORDER BY s2.startTimeEpochMs DESC
+              LIMIT 1
+          )
+          AND ws.isCompleted = 1
+        ORDER BY ws.setNumber ASC
+        """
+    )
+    suspend fun getLastCompletedSetsForExercise(
+        exerciseId: String,
+        currentSessionId: String? = null
+    ): List<WorkoutSetEntity>
 }

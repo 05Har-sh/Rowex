@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+import java.util.Calendar
+
 data class HomeUiState(
     val userProfile: UserProfile = UserProfile(),
     val recentPlans: List<WorkoutPlan> = emptyList(),
@@ -23,6 +25,7 @@ data class HomeUiState(
     val activeSession: WorkoutSession? = null,
     val completedSessionsCountThisWeek: Int = 0,
     val totalVolumeThisWeekKg: Double = 0.0,
+    val streakWeeks: Int = 0,
     val isLoading: Boolean = false
 )
 
@@ -40,14 +43,34 @@ class HomeViewModel @Inject constructor(
     ) { profile, plans, sessions ->
         val active = sessions.find { it.status.name == "IN_PROGRESS" }
         val completed = sessions.filter { it.status.name == "COMPLETED" }
+
+        val calNow = Calendar.getInstance()
+        val currentYear = calNow.get(Calendar.YEAR)
+        val currentWeek = calNow.get(Calendar.WEEK_OF_YEAR)
+
+        val thisWeekSessions = completed.filter { s ->
+            val c = Calendar.getInstance().apply { timeInMillis = s.startTimeEpochMs }
+            c.get(Calendar.YEAR) == currentYear && c.get(Calendar.WEEK_OF_YEAR) == currentWeek
+        }
+
+        val thisWeekVolume = thisWeekSessions.sumOf { s ->
+            s.exercises.sumOf { ex ->
+                val mult = ex.volumeMultiplier.coerceAtLeast(1)
+                ex.sets.filter { it.isCompleted }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) * mult }
+            }
+        }
+
+        val streak = calculateWeekStreak(completed)
+
         HomeUiState(
             userProfile = profile,
             recentPlans = plans.take(3),
             recentSessions = completed.take(3),
             allCompletedSessions = completed,
             activeSession = active,
-            completedSessionsCountThisWeek = completed.size,
-            totalVolumeThisWeekKg = 0.0,
+            completedSessionsCountThisWeek = thisWeekSessions.size,
+            totalVolumeThisWeekKg = thisWeekVolume,
+            streakWeeks = streak,
             isLoading = false
         )
     }.stateIn(
@@ -55,4 +78,37 @@ class HomeViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(isLoading = true)
     )
+
+    private fun calculateWeekStreak(completedSessions: List<WorkoutSession>): Int {
+        if (completedSessions.isEmpty()) return 0
+        val cal = Calendar.getInstance()
+        val workedWeeks = completedSessions.map { s ->
+            cal.timeInMillis = s.startTimeEpochMs
+            cal.get(Calendar.YEAR) to cal.get(Calendar.WEEK_OF_YEAR)
+        }.toSet()
+
+        val checkCal = Calendar.getInstance()
+        var streak = 0
+
+        var y = checkCal.get(Calendar.YEAR)
+        var w = checkCal.get(Calendar.WEEK_OF_YEAR)
+
+        if (!workedWeeks.contains(y to w)) {
+            checkCal.add(Calendar.WEEK_OF_YEAR, -1)
+            y = checkCal.get(Calendar.YEAR)
+            w = checkCal.get(Calendar.WEEK_OF_YEAR)
+            if (!workedWeeks.contains(y to w)) {
+                return 0
+            }
+        }
+
+        while (workedWeeks.contains(y to w)) {
+            streak++
+            checkCal.add(Calendar.WEEK_OF_YEAR, -1)
+            y = checkCal.get(Calendar.YEAR)
+            w = checkCal.get(Calendar.WEEK_OF_YEAR)
+        }
+
+        return streak
+    }
 }

@@ -1,5 +1,6 @@
 package com.example.rowex.data.repository
 
+import com.example.rowex.data.local.dao.ExerciseDao
 import com.example.rowex.data.local.dao.WorkoutSessionDao
 import com.example.rowex.data.local.entity.WorkoutExerciseEntity
 import com.example.rowex.data.local.entity.WorkoutSessionEntity
@@ -12,7 +13,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 class WorkoutSessionRepositoryImpl @Inject constructor(
-    private val sessionDao: WorkoutSessionDao
+    private val sessionDao: WorkoutSessionDao,
+    private val exerciseDao: ExerciseDao
 ) : WorkoutSessionRepository {
 
     override fun getAllSessions(): Flow<List<WorkoutSession>> {
@@ -66,6 +68,7 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
                     exerciseName = exercise.name,
                     primaryMuscleGroup = exercise.primaryMuscleGroup,
                     trackingType = exercise.trackingType,
+                    volumeMultiplier = exercise.volumeMultiplier,
                     orderIndex = existing.size + index,
                     sets = listOf(
                         WorkoutSet(
@@ -80,38 +83,11 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addSet(exerciseId: String, set: WorkoutSet) {
-        sessionDao.insertSet(
-            WorkoutSetEntity(
-                id = set.id,
-                workoutExerciseId = exerciseId,
-                setNumber = set.setNumber,
-                weightKg = set.weightKg,
-                reps = set.reps,
-                durationSeconds = set.durationSeconds,
-                distanceMeters = set.distanceMeters,
-                setType = set.setType.name,
-                isCompleted = set.isCompleted,
-                completedAtMs = set.completedAtMs,
-                notes = set.notes
-            )
-        )
+        sessionDao.insertSet(set.toEntity(workoutExerciseIdOverride = exerciseId))
     }
 
     override suspend fun updateSet(set: WorkoutSet) {
-        val setEntity = WorkoutSetEntity(
-            id = set.id,
-            workoutExerciseId = set.workoutExerciseId,
-            setNumber = set.setNumber,
-            weightKg = set.weightKg,
-            reps = set.reps,
-            durationSeconds = set.durationSeconds,
-            distanceMeters = set.distanceMeters,
-            setType = set.setType.name,
-            isCompleted = set.isCompleted,
-            completedAtMs = set.completedAtMs,
-            notes = set.notes
-        )
-        sessionDao.updateSet(setEntity)
+        sessionDao.updateSet(set.toEntity())
 
         // Touch parent session so flows observing getAllSessions() emit instantly
         val exercise = sessionDao.getExerciseById(set.workoutExerciseId)
@@ -156,38 +132,46 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         sessionDao.deleteSession(sessionId)
     }
 
+    override suspend fun deleteAllSessions() {
+        sessionDao.deleteAllSessions()
+    }
+
+    override suspend fun getPreviousCompletedSets(exerciseId: String, currentSessionId: String?): List<WorkoutSet> {
+        return sessionDao.getLastCompletedSetsForExercise(exerciseId, currentSessionId).map { it.toDomain() }
+    }
+
     private suspend fun getSessionWithExercises(sessionEntity: WorkoutSessionEntity): WorkoutSession {
         val exerciseEntities = sessionDao.getExercisesForSession(sessionEntity.id)
         val workoutExercises = exerciseEntities.map { exEntity ->
             val setEntities = sessionDao.getSetsForExercise(exEntity.id)
+            val catalogExercise = exerciseDao.getExerciseById(exEntity.exerciseId)
             WorkoutExercise(
                 id = exEntity.id,
                 sessionId = exEntity.sessionId,
                 exerciseId = exEntity.exerciseId,
                 exerciseName = exEntity.exerciseNameSnapshot,
-                primaryMuscleGroup = try { MuscleGroup.valueOf(exEntity.primaryMuscleGroup) } catch (e: Exception) { MuscleGroup.CHEST },
-                trackingType = try { TrackingType.valueOf(exEntity.trackingType) } catch (e: Exception) { TrackingType.WEIGHT_REPS },
+                primaryMuscleGroup = try {
+                    MuscleGroup.valueOf(exEntity.primaryMuscleGroup)
+                } catch (e: Exception) {
+                    MuscleGroup.CHEST
+                },
+                trackingType = try {
+                    TrackingType.valueOf(exEntity.trackingType)
+                } catch (e: Exception) {
+                    TrackingType.WEIGHT_REPS
+                },
+                volumeMultiplier = catalogExercise?.volumeMultiplier ?: 1,
                 orderIndex = exEntity.orderIndex,
                 notes = exEntity.notes,
-                sets = setEntities.map { setEntity ->
-                    WorkoutSet(
-                        id = setEntity.id,
-                        workoutExerciseId = setEntity.workoutExerciseId,
-                        setNumber = setEntity.setNumber,
-                        weightKg = setEntity.weightKg,
-                        reps = setEntity.reps,
-                        durationSeconds = setEntity.durationSeconds,
-                        distanceMeters = setEntity.distanceMeters,
-                        setType = try { SetType.valueOf(setEntity.setType) } catch (e: Exception) { SetType.WORKING },
-                        isCompleted = setEntity.isCompleted,
-                        completedAtMs = setEntity.completedAtMs,
-                        notes = setEntity.notes
-                    )
-                }
+                sets = setEntities.map { it.toDomain() }
             )
         }
 
-        val statusEnum = try { SessionStatus.valueOf(sessionEntity.status) } catch (e: Exception) { SessionStatus.IN_PROGRESS }
+        val statusEnum = try {
+            SessionStatus.valueOf(sessionEntity.status)
+        } catch (e: Exception) {
+            SessionStatus.IN_PROGRESS
+        }
 
         return WorkoutSession(
             id = sessionEntity.id,
@@ -220,20 +204,72 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
             )
         )
         val sets = exercise.sets.map { set ->
-            WorkoutSetEntity(
-                id = set.id,
-                workoutExerciseId = workoutExerciseId,
-                setNumber = set.setNumber,
-                weightKg = set.weightKg,
-                reps = set.reps,
-                durationSeconds = set.durationSeconds,
-                distanceMeters = set.distanceMeters,
-                setType = set.setType.name,
-                isCompleted = set.isCompleted,
-                completedAtMs = set.completedAtMs,
-                notes = set.notes
-            )
+            set.toEntity(workoutExerciseIdOverride = workoutExerciseId)
         }
         sessionDao.insertSets(sets)
+    }
+
+    private fun WorkoutSet.toEntity(workoutExerciseIdOverride: String? = null): WorkoutSetEntity {
+        return WorkoutSetEntity(
+            id = id,
+            workoutExerciseId = workoutExerciseIdOverride ?: workoutExerciseId,
+            setNumber = setNumber,
+            weightKg = weightKg,
+            reps = reps,
+            durationSeconds = durationSeconds,
+            distanceMeters = distanceMeters,
+            setType = setType.name,
+            isCompleted = isCompleted,
+            completedAtMs = completedAtMs,
+            notes = notes,
+            rpe = rpe,
+            elevationMeters = elevationMeters,
+            inclinePct = inclinePct,
+            resistanceLevel = resistanceLevel,
+            avgHr = avgHr,
+            cadence = cadence,
+            avgWatts = avgWatts,
+            poolLengthMeters = poolLengthMeters,
+            laps = laps,
+            strokeType = strokeType,
+            damper = damper,
+            floors = floors,
+            jumps = jumps,
+            rounds = rounds,
+            restSec = restSec,
+            cardioMode = cardioMode
+        )
+    }
+
+    private fun WorkoutSetEntity.toDomain(): WorkoutSet {
+        return WorkoutSet(
+            id = id,
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            weightKg = weightKg,
+            reps = reps,
+            durationSeconds = durationSeconds,
+            distanceMeters = distanceMeters,
+            setType = try { SetType.valueOf(setType) } catch (e: Exception) { SetType.WORKING },
+            isCompleted = isCompleted,
+            completedAtMs = completedAtMs,
+            notes = notes,
+            rpe = rpe,
+            elevationMeters = elevationMeters,
+            inclinePct = inclinePct,
+            resistanceLevel = resistanceLevel,
+            avgHr = avgHr,
+            cadence = cadence,
+            avgWatts = avgWatts,
+            poolLengthMeters = poolLengthMeters,
+            laps = laps,
+            strokeType = strokeType,
+            damper = damper,
+            floors = floors,
+            jumps = jumps,
+            rounds = rounds,
+            restSec = restSec,
+            cardioMode = cardioMode
+        )
     }
 }

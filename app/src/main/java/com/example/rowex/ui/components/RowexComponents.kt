@@ -791,10 +791,11 @@ fun RowexLoadingState(
 }
 
 fun formatWeight(value: Double): String {
-    return if (value % 1.0 == 0.0) {
-        value.toInt().toString()
-    } else {
-        String.format(Locale.US, "%.1f", value)
+    val rounded = (value * 100.0).roundToInt() / 100.0
+    return when {
+        kotlin.math.abs(rounded - rounded.roundToInt()) < 0.005 -> rounded.roundToInt().toString()
+        kotlin.math.abs(rounded * 10.0 - (rounded * 10.0).roundToInt()) < 0.05 -> String.format(Locale.US, "%.1f", rounded)
+        else -> String.format(Locale.US, "%.2f", rounded)
     }
 }
 

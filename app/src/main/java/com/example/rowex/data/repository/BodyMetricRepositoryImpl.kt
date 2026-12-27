@@ -29,4 +29,8 @@ class BodyMetricRepositoryImpl @Inject constructor(
     override suspend fun deleteMetric(id: String) {
         bodyMetricDao.deleteMetric(id)
     }
+
+    override suspend fun deleteAllMetrics() {
+        bodyMetricDao.deleteAllMetrics()
+    }
 }

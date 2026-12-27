@@ -8,4 +8,5 @@ interface UserPreferencesRepository {
     suspend fun saveUserProfile(profile: UserProfile)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun updateName(name: String)
+    suspend fun clearAllPreferences()
 }

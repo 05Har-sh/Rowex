@@ -64,7 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.rowex.data.timer.CardioTimerState
 import com.example.rowex.domain.model.SetType
+import com.example.rowex.domain.model.TrackingType
 import com.example.rowex.domain.model.WorkoutExercise
 import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.domain.model.WorkoutSet
@@ -80,7 +82,13 @@ import com.example.rowex.ui.theme.RowexNumericTextStyles
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.utils.displayDistanceToMeters
+import com.example.rowex.ui.utils.displayWeightToKg
+import com.example.rowex.ui.utils.distanceShortLabel
+import com.example.rowex.ui.utils.formatDurationTimer
 import com.example.rowex.ui.utils.generateSmartWorkoutName
+import com.example.rowex.ui.utils.kgToDisplayWeight
+import com.example.rowex.ui.utils.metersToDisplayDistance
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -102,8 +110,22 @@ fun ActiveWorkoutScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val timerState = state.timerState
+    val profile = state.userProfile
+    val weightUnit = profile.weightUnit
+    val distanceUnit = profile.distanceUnit
 
     val view = LocalView.current
+    DisposableEffect(profile.keepScreenAwake) {
+        view.keepScreenOn = profile.keepScreenAwake
+        onDispose { view.keepScreenOn = false }
+    }
+
+    fun triggerHaptic(constant: Int) {
+        if (profile.soundAndHapticsEnabled) {
+            view.performHapticFeedback(constant)
+        }
+    }
+
     var showSaveScreen by remember { mutableStateOf(false) }
     var showClock by remember { mutableStateOf(false) }
     var showRestTimerSheet by remember { mutableStateOf(false) }
@@ -113,7 +135,9 @@ fun ActiveWorkoutScreen(
     var plateCalcTargetKg by remember { mutableDoubleStateOf(60.0) }
     var exerciseToDelete by remember { mutableStateOf<WorkoutExercise?>(null) }
     var restExerciseTargetName by remember { mutableStateOf("") }
-    var chosenRestDurationSecs by remember { mutableIntStateOf(timerState.restDurationSecs.coerceAtLeast(30)) }
+    var chosenRestDurationSecs by remember(profile.defaultRestSeconds) {
+        mutableIntStateOf(profile.defaultRestSeconds.coerceAtLeast(15))
+    }
 
     var swCurrentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timerState.swRunning) {
@@ -138,9 +162,26 @@ fun ActiveWorkoutScreen(
     }
 
     val session = state.session
-    val completedSets = session?.exercises?.sumOf { ex -> ex.sets.count { it.isCompleted } } ?: 0
+    val completedSets = session?.exercises?.sumOf { ex ->
+        val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        if (isCardioOrDur && activeCardioSecs > 0 && ex.sets.none { it.isCompleted }) 1
+        else ex.sets.count { it.isCompleted }
+    } ?: 0
+
     val validCompletedSetsCount = session?.exercises?.sumOf { ex ->
-        ex.sets.count { it.isCompleted && (it.reps ?: 0) > 0 }
+        val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        val setCount = ex.sets.count {
+            it.isCompleted && (
+                (it.reps ?: 0) > 0 ||
+                    (it.durationSeconds ?: 0) > 0 ||
+                    (it.distanceMeters ?: 0.0) > 0.0
+                )
+        }
+        if (setCount > 0) setCount
+        else if (isCardioOrDur && activeCardioSecs > 0) 1
+        else 0
     } ?: 0
 
     val volumeKg = session?.exercises.orEmpty().sumOf { exercise ->
@@ -162,10 +203,10 @@ fun ActiveWorkoutScreen(
     fun handleAttemptFinish() {
         if (session == null) return
         if (session.exercises.isEmpty() || validCompletedSetsCount == 0) {
-            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            triggerHaptic(HapticFeedbackConstants.REJECT)
             showEmptyWorkoutDialog = true
         } else {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            triggerHaptic(HapticFeedbackConstants.CLOCK_TICK)
             showSaveScreen = true
         }
     }
@@ -187,6 +228,7 @@ fun ActiveWorkoutScreen(
                 nowMs = nowMs,
                 volumeKg = volumeKg,
                 completedSets = completedSets,
+                weightUnit = weightUnit,
                 onDone = onWorkoutFinished
             )
         }
@@ -204,6 +246,8 @@ fun ActiveWorkoutScreen(
                 nowMs = nowMs,
                 volumeKg = volumeKg,
                 completedSets = completedSets,
+                weightUnit = weightUnit,
+                distanceUnit = distanceUnit,
                 onBack = { showSaveScreen = false },
                 onSave = viewModel::saveWorkout
             )
@@ -319,7 +363,8 @@ fun ActiveWorkoutScreen(
                         session = session,
                         nowMs = nowMs,
                         volumeKg = volumeKg,
-                        completedSets = completedSets
+                        completedSets = completedSets,
+                        weightUnit = weightUnit
                     )
                 }
             }
@@ -498,6 +543,11 @@ fun ActiveWorkoutScreen(
 
                     ActiveExerciseCard(
                         exercise = exercise,
+                        previousSets = state.previousSetsByExerciseId[exercise.exerciseId].orEmpty(),
+                        weightUnit = weightUnit,
+                        distanceUnit = distanceUnit,
+                        cardioTimerState = timerState.cardioTimers[exercise.id],
+                        tickEpochMs = timerState.tickEpochMs,
                         isDragging = isDragging,
                         translationY = animatedTranslationY,
                         onRestClick = {
@@ -511,18 +561,37 @@ fun ActiveWorkoutScreen(
                         },
                         onRequestRemove = { exerciseToDelete = exercise },
                         onNoteChanged = { viewModel.updateExerciseNotes(exercise.id, it) },
-                        onToggleSet = { set, weight, reps ->
-                            view.performHapticFeedback(
+                        onToggleSet = { set, weightKg, reps, durSecs, rpe ->
+                            triggerHaptic(
                                 if (!set.isCompleted) HapticFeedbackConstants.CONTEXT_CLICK
                                 else HapticFeedbackConstants.CLOCK_TICK
                             )
-                            viewModel.toggleSetCompletion(set, weight, reps)
+                            viewModel.toggleSetCompletion(exercise, set, weightKg, reps, durSecs, rpe)
                         },
-                        onUpdateSetValues = { set, weight, reps, setType ->
-                            viewModel.updateSetValues(set, weight, reps, setType)
+                        onUpdateSetValues = { set, weightKg, reps, setType, durSecs, distM, rpe ->
+                            viewModel.updateSetValues(set, weightKg, reps, setType, durSecs, distM, rpe)
+                        },
+                        onToggleCardioTimer = {
+                            triggerHaptic(HapticFeedbackConstants.CLOCK_TICK)
+                            viewModel.toggleCardioTimer(exercise)
+                        },
+                        onUpdateCardioSet = { set, durSecs, distM, rpe, inclinePct, avgWatts, laps, floors, rounds, completed ->
+                            viewModel.updateCardioSet(
+                                exerciseId = exercise.id,
+                                set = set,
+                                durationSeconds = durSecs,
+                                distanceMeters = distM,
+                                rpe = rpe,
+                                inclinePct = inclinePct,
+                                avgWatts = avgWatts,
+                                laps = laps,
+                                floors = floors,
+                                rounds = rounds,
+                                isCompleted = completed
+                            )
                         },
                         onDragStart = {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            triggerHaptic(HapticFeedbackConstants.LONG_PRESS)
                             draggingId = exercise.id
                             initialItemIndex = itemsList.indexOfFirst { it.id == exercise.id }
                             dragAbsoluteOffsetY = 0f
@@ -586,6 +655,8 @@ fun ActiveWorkoutScreen(
     if (showPlateCalculator) {
         PlateCalculatorSheet(
             initialTargetKg = plateCalcTargetKg,
+            weightUnit = weightUnit,
+            defaultBarKg = profile.defaultBarbellKg,
             onDismiss = { showPlateCalculator = false }
         )
     }
@@ -666,7 +737,8 @@ private fun WorkoutMetricsBar(
     session: WorkoutSession,
     nowMs: Long,
     volumeKg: Double,
-    completedSets: Int
+    completedSets: Int,
+    weightUnit: String
 ) {
     Surface(
         color = Color(0xFF111111),
@@ -680,7 +752,7 @@ private fun WorkoutMetricsBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             WorkoutMetric("Duration", formatElapsedTimer(session.startTimeEpochMs, nowMs), accentColor = RowexAccent)
-            WorkoutMetric("Volume", "${formatWeight(volumeKg)} kg")
+            WorkoutMetric("Volume", "${formatWeight(kgToDisplayWeight(volumeKg, weightUnit))} $weightUnit")
             WorkoutMetric("Sets", "$completedSets")
         }
     }
@@ -698,6 +770,11 @@ private fun WorkoutMetric(label: String, value: String, accentColor: Color = Col
 @Composable
 private fun ActiveExerciseCard(
     exercise: WorkoutExercise,
+    previousSets: List<WorkoutSet>,
+    weightUnit: String,
+    distanceUnit: String,
+    cardioTimerState: CardioTimerState?,
+    tickEpochMs: Long,
     isDragging: Boolean = false,
     translationY: Float = 0f,
     modifier: Modifier = Modifier,
@@ -706,19 +783,25 @@ private fun ActiveExerciseCard(
     onOpenPlateCalc: (Double) -> Unit,
     onRequestRemove: () -> Unit,
     onNoteChanged: (String) -> Unit,
-    onToggleSet: (WorkoutSet, Double?, Int?) -> Unit,
-    onUpdateSetValues: (WorkoutSet, Double?, Int?, SetType) -> Unit,
+    onToggleSet: (WorkoutSet, Double?, Int?, Int?, Float?) -> Unit,
+    onUpdateSetValues: (WorkoutSet, Double?, Int?, SetType, Int?, Double?, Float?) -> Unit,
+    onToggleCardioTimer: () -> Unit,
+    onUpdateCardioSet: (WorkoutSet, Int?, Double?, Float?, Float?, Int?, Int?, Int?, Int?, Boolean) -> Unit,
     onDragStart: () -> Unit = {},
     onDragMove: (Float) -> Unit = {},
     onDragEnd: () -> Unit = {}
 ) {
     var showNote by remember(exercise.id) { mutableStateOf(exercise.notes.isNotBlank()) }
     var noteText by remember(exercise.id, exercise.notes) { mutableStateOf(exercise.notes) }
+    var showRpeColumn by remember(exercise.id) { mutableStateOf(exercise.sets.any { it.rpe != null }) }
     var showOverflowMenu by remember { mutableStateOf(false) }
 
+    val unitUpper = weightUnit.uppercase()
     val isDumbbell = exercise.volumeMultiplier == 2 || exercise.exerciseName.contains("Dumbbell", ignoreCase = true)
-    val kgColumnHeader = if (isDumbbell) "KG (each)" else "KG"
+    val weightColumnHeader = if (isDumbbell) "$unitUpper (each)" else unitUpper
     val isCardio = exercise.trackingType.name.startsWith("CARDIO")
+    val isDuration = exercise.trackingType == TrackingType.DURATION
+    val isWeightedDistance = exercise.trackingType == TrackingType.WEIGHTED_DISTANCE
 
     val scale by animateFloatAsState(
         targetValue = if (isDragging) 1.04f else 1f,
@@ -800,14 +883,23 @@ private fun ActiveExerciseCard(
                                 showOverflowMenu = false
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text("Plate Calculator") },
-                            onClick = {
-                                showOverflowMenu = false
-                                val firstKg = exercise.sets.firstOrNull()?.weightKg ?: 60.0
-                                onOpenPlateCalc(firstKg)
-                            }
-                        )
+                        if (!isCardio) {
+                            DropdownMenuItem(
+                                text = { Text(if (showRpeColumn) "Hide RPE" else "Show RPE") },
+                                onClick = {
+                                    showRpeColumn = !showRpeColumn
+                                    showOverflowMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Plate Calculator") },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    val firstKg = exercise.sets.firstOrNull()?.weightKg ?: 60.0
+                                    onOpenPlateCalc(firstKg)
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Remove Exercise", color = Color(0xFFFF3B30)) },
                             onClick = {
@@ -872,27 +964,99 @@ private fun ActiveExerciseCard(
         Spacer(Modifier.height(14.dp))
 
         if (isCardio) {
-            CardioActivityRow(exercise = exercise)
-        } else {
+            val primarySet = exercise.sets.firstOrNull()
+            if (primarySet != null) {
+                CardioActivityRow(
+                    exercise = exercise,
+                    set = primarySet,
+                    previousSet = previousSets.firstOrNull(),
+                    distanceUnit = distanceUnit,
+                    timerState = cardioTimerState,
+                    tickEpochMs = tickEpochMs,
+                    onToggleTimer = onToggleCardioTimer,
+                    onUpdateCardioSet = { durSecs, distM, rpe, inclinePct, avgWatts, laps, floors, rounds, completed ->
+                        onUpdateCardioSet(primarySet, durSecs, distM, rpe, inclinePct, avgWatts, laps, floors, rounds, completed)
+                    }
+                )
+            }
+        } else if (isDuration) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SetHeader("SET", Modifier.width(42.dp))
                 SetHeader("PREVIOUS", Modifier.weight(1.1f))
-                SetHeader(kgColumnHeader, Modifier.weight(1f))
-                SetHeader("REPS", Modifier.weight(1f))
+                SetHeader("SEC", Modifier.weight(1.2f))
+                if (showRpeColumn) SetHeader("RPE", Modifier.weight(0.75f))
                 Spacer(Modifier.width(48.dp))
             }
 
             Spacer(Modifier.height(8.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                exercise.sets.forEach { set ->
+                exercise.sets.forEachIndexed { idx, set ->
+                    val prevSet = previousSets.firstOrNull { it.setNumber == set.setNumber }
+                        ?: previousSets.getOrNull(idx)
+                    DurationSetRow(
+                        set = set,
+                        previousSet = prevSet,
+                        showRpe = showRpeColumn,
+                        onToggle = { durSecs, rpe -> onToggleSet(set, null, null, durSecs, rpe) },
+                        onUpdateValues = { durSecs, setType, rpe ->
+                            onUpdateSetValues(set, null, null, setType, durSecs, null, rpe)
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Surface(
+                onClick = onAddSet,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(50),
+                color = RowexBorder,
+                border = BorderStroke(1.dp, RowexBorder)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Set", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        } else {
+            val secondColHeader = if (isWeightedDistance) "DIST (m)" else "REPS"
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SetHeader("SET", Modifier.width(42.dp))
+                SetHeader("PREVIOUS", Modifier.weight(1.1f))
+                SetHeader(weightColumnHeader, Modifier.weight(1f))
+                SetHeader(secondColHeader, Modifier.weight(1f))
+                if (showRpeColumn) SetHeader("RPE", Modifier.weight(0.75f))
+                Spacer(Modifier.width(48.dp))
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                exercise.sets.forEachIndexed { idx, set ->
+                    val prevSet = previousSets.firstOrNull { it.setNumber == set.setNumber }
+                        ?: previousSets.getOrNull(idx)
                     ActiveSetRow(
                         set = set,
-                        onToggle = { weight, reps -> onToggleSet(set, weight, reps) },
-                        onUpdateValues = { weight, reps, setType -> onUpdateSetValues(set, weight, reps, setType) }
+                        previousSet = prevSet,
+                        weightUnit = weightUnit,
+                        isWeightedDistance = isWeightedDistance,
+                        showRpe = showRpeColumn,
+                        onToggle = { weightKg, reps, rpe -> onToggleSet(set, weightKg, reps, set.durationSeconds, rpe) },
+                        onUpdateValues = { weightKg, reps, setType, distMeters, rpe ->
+                            onUpdateSetValues(set, weightKg, reps, setType, set.durationSeconds, distMeters, rpe)
+                        }
                     )
                 }
             }
@@ -920,62 +1084,356 @@ private fun ActiveExerciseCard(
 }
 
 @Composable
-private fun CardioActivityRow(exercise: WorkoutExercise) {
-    var isRunning by remember { mutableStateOf(false) }
-    var startTime by remember { mutableLongStateOf(0L) }
-    var accumulatedTime by remember { mutableLongStateOf(0L) }
-    var currentTime by remember { mutableLongStateOf(0L) }
+private fun CardioActivityRow(
+    exercise: WorkoutExercise,
+    set: WorkoutSet,
+    previousSet: WorkoutSet?,
+    distanceUnit: String,
+    timerState: CardioTimerState?,
+    tickEpochMs: Long,
+    onToggleTimer: () -> Unit,
+    onUpdateCardioSet: (Int?, Double?, Float?, Float?, Int?, Int?, Int?, Int?, Boolean) -> Unit
+) {
+    val isRunning = timerState?.isRunning == true
+    val elapsedSecs = timerState?.currentElapsedSecs(tickEpochMs) ?: (set.durationSeconds ?: 0)
+    val distLabel = distanceShortLabel(distanceUnit)
 
-    LaunchedEffect(isRunning, startTime) {
-        if (isRunning) {
-            while (isRunning) {
-                currentTime = System.currentTimeMillis()
-                delay(100)
-            }
+    var distanceText by remember(set.id) {
+        mutableStateOf(
+            set.distanceMeters?.takeIf { it > 0.0 }?.let {
+                formatWeight(metersToDisplayDistance(it, distanceUnit))
+            }.orEmpty()
+        )
+    }
+    var rpeText by remember(set.id) {
+        mutableStateOf(set.rpe?.let { formatWeight(it.toDouble()) }.orEmpty())
+    }
+    var extraMetricText by remember(set.id, exercise.trackingType) {
+        val initial = when (exercise.trackingType) {
+            TrackingType.CARDIO_RUN -> set.inclinePct?.let { formatWeight(it.toDouble()) }
+            TrackingType.CARDIO_CYCLE, TrackingType.CARDIO_ROW -> set.avgWatts?.toString()
+            TrackingType.CARDIO_SWIM -> set.laps?.toString()
+            TrackingType.CARDIO_STAIRS -> set.floors?.toString()
+            TrackingType.CARDIO_HIIT -> set.rounds?.toString()
+            else -> null
         }
+        mutableStateOf(initial.orEmpty())
     }
 
-    val totalMs = if (isRunning) accumulatedTime + (currentTime - startTime) else accumulatedTime
-    val elapsedSecs = (totalMs / 1000).toInt()
+    val extraLabel = when (exercise.trackingType) {
+        TrackingType.CARDIO_RUN -> "Incline %"
+        TrackingType.CARDIO_CYCLE, TrackingType.CARDIO_ROW -> "Avg Watts"
+        TrackingType.CARDIO_SWIM -> "Laps"
+        TrackingType.CARDIO_STAIRS -> "Floors"
+        TrackingType.CARDIO_HIIT -> "Rounds"
+        else -> "HR (bpm)"
+    }
+
+    fun emitUpdate(completedOverride: Boolean = set.isCompleted) {
+        val distMeters = distanceText.toDoubleOrNull()?.let { displayDistanceToMeters(it, distanceUnit) }
+        val rpeVal = rpeText.toFloatOrNull()?.coerceIn(1f, 10f)
+        val extraDouble = extraMetricText.toDoubleOrNull()
+        val extraInt = extraMetricText.toIntOrNull()
+        onUpdateCardioSet(
+            elapsedSecs.takeIf { it > 0 } ?: set.durationSeconds,
+            distMeters,
+            rpeVal,
+            if (exercise.trackingType == TrackingType.CARDIO_RUN) extraDouble?.toFloat() else set.inclinePct,
+            if (exercise.trackingType == TrackingType.CARDIO_CYCLE || exercise.trackingType == TrackingType.CARDIO_ROW) extraInt else set.avgWatts,
+            if (exercise.trackingType == TrackingType.CARDIO_SWIM) extraInt else set.laps,
+            if (exercise.trackingType == TrackingType.CARDIO_STAIRS) extraInt else set.floors,
+            if (exercise.trackingType == TrackingType.CARDIO_HIIT) extraInt else set.rounds,
+            completedOverride
+        )
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = RowexSurface,
-        border = BorderStroke(1.dp, RowexBorder),
+        color = if (set.isCompleted) CompletedLimeBg else RowexSurface,
+        border = BorderStroke(1.dp, if (set.isCompleted) RowexAccent else RowexBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
-                Text("CARDIO ACTIVITY", color = RowexMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = String.format(Locale.US, "%02d:%02d", elapsedSecs / 60, elapsedSecs % 60),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = exercise.trackingType.displayName.uppercase(),
+                        color = RowexMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = formatDurationTimer(elapsedSecs),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    if (previousSet != null) {
+                        val prevDur = previousSet.durationSeconds?.let(::formatDurationTimer)
+                        val prevDist = previousSet.distanceMeters?.takeIf { it > 0.0 }?.let {
+                            "${formatWeight(metersToDisplayDistance(it, distanceUnit))} $distLabel"
+                        }
+                        val prevLine = listOfNotNull(prevDur, prevDist).joinToString(" · ")
+                        if (prevLine.isNotEmpty()) {
+                            Text(
+                                text = "Previous: $prevLine",
+                                color = RowexMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onToggleTimer,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isRunning) Color(0xFFFF3B30) else RowexAccent,
+                            contentColor = if (isRunning) Color.White else RowexOnAccent
+                        ),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text(if (isRunning) "Pause" else if (elapsedSecs > 0) "Resume" else "Start", fontWeight = FontWeight.Bold)
+                    }
+
+                    IconButton(
+                        onClick = { emitUpdate(completedOverride = !set.isCompleted) },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(if (set.isCompleted) CompletedLimeBadge else RowexBorder),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Complete cardio set",
+                                tint = if (set.isCompleted) RowexOnAccent else RowexMuted
+                            )
+                        }
+                    }
+                }
             }
 
-            Button(
-                onClick = {
-                    if (isRunning) {
-                        accumulatedTime += System.currentTimeMillis() - startTime
-                        isRunning = false
-                    } else {
-                        startTime = System.currentTimeMillis()
-                        isRunning = true
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = if (isRunning) Color(0xFFFF3B30) else RowexAccent, contentColor = if (isRunning) Color.White else RowexOnAccent),
-                shape = RoundedCornerShape(50)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (isRunning) "Pause" else "Start Activity", fontWeight = FontWeight.Bold)
+                if (exercise.trackingType != TrackingType.CARDIO_HIIT && exercise.trackingType != TrackingType.CARDIO_STAIRS) {
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SetHeader("DIST ($distLabel)", Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(4.dp))
+                        SetValueField(
+                            value = distanceText,
+                            hint = "0.0",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = {
+                                distanceText = it
+                                emitUpdate()
+                            }
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SetHeader(extraLabel.uppercase(), Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    SetValueField(
+                        value = extraMetricText,
+                        hint = "—",
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardType = if (exercise.trackingType == TrackingType.CARDIO_RUN) KeyboardType.Decimal else KeyboardType.Number,
+                        onValueChange = {
+                            extraMetricText = it
+                            emitUpdate()
+                        }
+                    )
+                }
+
+                Column(modifier = Modifier.weight(0.8f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SetHeader("RPE", Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    SetValueField(
+                        value = rpeText,
+                        hint = "—",
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardType = KeyboardType.Decimal,
+                        onValueChange = {
+                            rpeText = it
+                            emitUpdate()
+                        }
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DurationSetRow(
+    set: WorkoutSet,
+    previousSet: WorkoutSet?,
+    showRpe: Boolean,
+    onToggle: (Int?, Float?) -> Unit,
+    onUpdateValues: (Int?, SetType, Float?) -> Unit
+) {
+    var secText by remember(set.id) {
+        mutableStateOf(set.durationSeconds?.toString().orEmpty())
+    }
+    var rpeText by remember(set.id) {
+        mutableStateOf(set.rpe?.let { formatWeight(it.toDouble()) }.orEmpty())
+    }
+    var currentSetType by remember(set.id) { mutableStateOf(set.setType) }
+
+    val rowColor by animateColorAsState(
+        targetValue = if (set.isCompleted) CompletedLimeBg else Color.Transparent,
+        animationSpec = tween(220),
+        label = "completedDurationSetColor"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(rowColor)
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SetTypeBadge(
+            setNumber = set.setNumber,
+            setType = currentSetType,
+            onCycle = { next ->
+                currentSetType = next
+                onUpdateValues(secText.toIntOrNull(), currentSetType, rpeText.toFloatOrNull())
+            }
+        )
+
+        val prevText = previousSet?.durationSeconds?.let { "${it}s" } ?: "—"
+        Box(
+            modifier = Modifier
+                .weight(1.1f)
+                .height(48.dp)
+                .clickable {
+                    if (previousSet?.durationSeconds != null) {
+                        secText = previousSet.durationSeconds.toString()
+                        onUpdateValues(secText.toIntOrNull(), currentSetType, rpeText.toFloatOrNull())
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = prevText,
+                fontSize = 13.sp,
+                color = RowexMuted,
+                textAlign = TextAlign.Center,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+            )
+        }
+
+        SetValueField(
+            value = secText,
+            hint = "0",
+            modifier = Modifier.weight(1.2f),
+            keyboardType = KeyboardType.Number,
+            onValueChange = {
+                secText = it
+                onUpdateValues(it.toIntOrNull(), currentSetType, rpeText.toFloatOrNull())
+            }
+        )
+
+        if (showRpe) {
+            SetValueField(
+                value = rpeText,
+                hint = "—",
+                modifier = Modifier.weight(0.75f),
+                keyboardType = KeyboardType.Decimal,
+                onValueChange = {
+                    rpeText = it
+                    onUpdateValues(secText.toIntOrNull(), currentSetType, it.toFloatOrNull())
+                }
+            )
+        }
+
+        IconButton(
+            onClick = { onToggle(secText.toIntOrNull(), rpeText.toFloatOrNull()) },
+            modifier = Modifier.size(48.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (set.isCompleted) CompletedLimeBadge else RowexBorder),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "Complete set",
+                    tint = if (set.isCompleted) RowexOnAccent else RowexMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetTypeBadge(
+    setNumber: Int,
+    setType: SetType,
+    onCycle: (SetType) -> Unit
+) {
+    val setTypeBg = when (setType) {
+        SetType.WARMUP -> Color(0xFFD97706)
+        SetType.DROP -> Color(0xFF9333EA)
+        SetType.FAILURE -> Color(0xFFFF3B30)
+        else -> RowexBorder
+    }
+    val setTypeLabel = when (setType) {
+        SetType.WARMUP -> "W"
+        SetType.DROP -> "D"
+        SetType.FAILURE -> "F"
+        else -> "$setNumber"
+    }
+
+    Box(
+        modifier = Modifier
+            .width(42.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(setTypeBg)
+            .clickable {
+                val next = when (setType) {
+                    SetType.WORKING -> SetType.WARMUP
+                    SetType.WARMUP -> SetType.DROP
+                    SetType.DROP -> SetType.FAILURE
+                    SetType.FAILURE -> SetType.WORKING
+                }
+                onCycle(next)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = setTypeLabel,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+        )
     }
 }
 
@@ -995,14 +1453,26 @@ private fun SetHeader(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ActiveSetRow(
     set: WorkoutSet,
-    onToggle: (Double?, Int?) -> Unit,
-    onUpdateValues: (Double?, Int?, SetType) -> Unit
+    previousSet: WorkoutSet?,
+    weightUnit: String,
+    isWeightedDistance: Boolean,
+    showRpe: Boolean,
+    onToggle: (Double?, Int?, Float?) -> Unit,
+    onUpdateValues: (Double?, Int?, SetType, Double?, Float?) -> Unit
 ) {
-    var weightText by remember(set.id) {
-        mutableStateOf(set.weightKg?.let(::formatWeight).orEmpty())
+    var weightText by remember(set.id, weightUnit) {
+        mutableStateOf(
+            set.weightKg?.let { formatWeight(kgToDisplayWeight(it, weightUnit)) }.orEmpty()
+        )
     }
-    var repsText by remember(set.id) {
-        mutableStateOf(set.reps?.toString().orEmpty())
+    var secondText by remember(set.id, isWeightedDistance) {
+        mutableStateOf(
+            if (isWeightedDistance) set.distanceMeters?.toInt()?.toString().orEmpty()
+            else set.reps?.toString().orEmpty()
+        )
+    }
+    var rpeText by remember(set.id) {
+        mutableStateOf(set.rpe?.let { formatWeight(it.toDouble()) }.orEmpty())
     }
     var currentSetType by remember(set.id) {
         mutableStateOf(set.setType)
@@ -1014,6 +1484,11 @@ private fun ActiveSetRow(
         label = "completedSetColor"
     )
 
+    fun parseWeightKg(): Double? = weightText.toDoubleOrNull()?.let { displayWeightToKg(it, weightUnit) }
+    fun parseReps(): Int? = if (isWeightedDistance) 1 else secondText.toIntOrNull()
+    fun parseDistMeters(): Double? = if (isWeightedDistance) secondText.toDoubleOrNull() else set.distanceMeters
+    fun parseRpe(): Float? = rpeText.toFloatOrNull()?.coerceIn(1f, 10f)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1022,48 +1497,23 @@ private fun ActiveSetRow(
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val setTypeBg = when (currentSetType) {
-            SetType.WARMUP -> Color(0xFFD97706)
-            SetType.DROP -> Color(0xFF9333EA)
-            SetType.FAILURE -> Color(0xFFFF3B30)
-            else -> RowexBorder
-        }
-        val setTypeLabel = when (currentSetType) {
-            SetType.WARMUP -> "W"
-            SetType.DROP -> "D"
-            SetType.FAILURE -> "F"
-            else -> "${set.setNumber}"
-        }
+        SetTypeBadge(
+            setNumber = set.setNumber,
+            setType = currentSetType,
+            onCycle = { next ->
+                currentSetType = next
+                onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
+            }
+        )
 
-        Box(
-            modifier = Modifier
-                .width(42.dp)
-                .height(48.dp)
-                .clip(RoundedCornerShape(50))
-                .background(setTypeBg)
-                .clickable {
-                    currentSetType = when (currentSetType) {
-                        SetType.WORKING -> SetType.WARMUP
-                        SetType.WARMUP -> SetType.DROP
-                        SetType.DROP -> SetType.FAILURE
-                        SetType.FAILURE -> SetType.WORKING
-                    }
-                    onUpdateValues(weightText.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = setTypeLabel,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-            )
-        }
-
-        val prevText = if (set.weightKg != null && set.reps != null) {
-            "${formatWeight(set.weightKg)} × ${set.reps}"
+        val prevText = if (previousSet != null) {
+            if (isWeightedDistance) {
+                val pw = previousSet.weightKg?.let { formatWeight(kgToDisplayWeight(it, weightUnit)) }
+                val pd = previousSet.distanceMeters?.toInt()
+                if (pw != null && pd != null) "$pw × ${pd}m" else "—"
+            } else if (previousSet.weightKg != null && previousSet.reps != null) {
+                "${formatWeight(kgToDisplayWeight(previousSet.weightKg, weightUnit))} × ${previousSet.reps}"
+            } else "—"
         } else "—"
 
         Box(
@@ -1071,13 +1521,17 @@ private fun ActiveSetRow(
                 .weight(1.1f)
                 .height(48.dp)
                 .clickable {
-                    if (set.weightKg != null && weightText.isEmpty()) {
-                        weightText = formatWeight(set.weightKg)
+                    if (previousSet != null) {
+                        if (previousSet.weightKg != null) {
+                            weightText = formatWeight(kgToDisplayWeight(previousSet.weightKg, weightUnit))
+                        }
+                        if (isWeightedDistance && previousSet.distanceMeters != null) {
+                            secondText = previousSet.distanceMeters.toInt().toString()
+                        } else if (previousSet.reps != null) {
+                            secondText = previousSet.reps.toString()
+                        }
+                        onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
                     }
-                    if (set.reps != null && repsText.isEmpty()) {
-                        repsText = set.reps.toString()
-                    }
-                    onUpdateValues(weightText.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -1097,23 +1551,39 @@ private fun ActiveSetRow(
             keyboardType = KeyboardType.Decimal,
             onValueChange = {
                 weightText = it
-                onUpdateValues(it.toDoubleOrNull(), repsText.toIntOrNull(), currentSetType)
+                onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
             }
         )
 
         SetValueField(
-            value = repsText,
+            value = secondText,
             hint = "0",
             modifier = Modifier.weight(1f),
             keyboardType = KeyboardType.Number,
             onValueChange = {
-                repsText = it
-                onUpdateValues(weightText.toDoubleOrNull(), it.toIntOrNull(), currentSetType)
+                secondText = it
+                onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
             }
         )
 
+        if (showRpe) {
+            SetValueField(
+                value = rpeText,
+                hint = "—",
+                modifier = Modifier.weight(0.75f),
+                keyboardType = KeyboardType.Decimal,
+                onValueChange = {
+                    rpeText = it
+                    onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
+                }
+            )
+        }
+
         IconButton(
-            onClick = { onToggle(weightText.toDoubleOrNull(), repsText.toIntOrNull()) },
+            onClick = {
+                onUpdateValues(parseWeightKg(), parseReps(), currentSetType, parseDistMeters(), parseRpe())
+                onToggle(parseWeightKg(), parseReps(), parseRpe())
+            },
             modifier = Modifier.size(48.dp)
         ) {
             Box(
@@ -1201,6 +1671,8 @@ private fun SaveWorkoutScreen(
     nowMs: Long,
     volumeKg: Double,
     completedSets: Int,
+    weightUnit: String,
+    distanceUnit: String,
     onBack: () -> Unit,
     onSave: (String, String) -> Unit
 ) {
@@ -1292,7 +1764,7 @@ private fun SaveWorkoutScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SaveMetric("Duration", formatElapsedTimer(session.startTimeEpochMs, nowMs))
-                        SaveMetric("Volume", "${formatWeight(volumeKg)} kg")
+                        SaveMetric("Volume", "${formatWeight(kgToDisplayWeight(volumeKg, weightUnit))} $weightUnit")
                         SaveMetric("Sets", "$completedSets")
                     }
                 }
@@ -1308,9 +1780,20 @@ private fun SaveWorkoutScreen(
                         Text("Exercise Summary", color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     items(session.exercises) { ex ->
+                        val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
                         val done = ex.sets.count { it.isCompleted }
-                        val best = ex.sets.filter { it.isCompleted && it.weightKg != null && it.reps != null && it.reps > 0 }
-                            .maxByOrNull { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+                        val firstCardioSet = ex.sets.firstOrNull()
+                        val summaryLabel = if (isCardioOrDur && firstCardioSet != null) {
+                            val dur = firstCardioSet.durationSeconds?.let(::formatDurationTimer)
+                            val dist = firstCardioSet.distanceMeters?.takeIf { it > 0.0 }?.let {
+                                "${formatWeight(metersToDisplayDistance(it, distanceUnit))} ${distanceShortLabel(distanceUnit)}"
+                            }
+                            listOfNotNull(dur, dist).joinToString(" · ").ifEmpty { "$done sets" }
+                        } else {
+                            val best = ex.sets.filter { it.isCompleted && it.weightKg != null && it.reps != null && it.reps > 0 }
+                                .maxByOrNull { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+                            if (best != null) "Best: ${formatWeight(kgToDisplayWeight(best.weightKg!!, weightUnit))} $weightUnit × ${best.reps}" else "$done sets"
+                        }
                         GlassCard(
                             contentPadding = PaddingValues(14.dp)
                         ) {
@@ -1319,9 +1802,9 @@ private fun SaveWorkoutScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(ex.exerciseName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(ex.exerciseName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                                 Text(
-                                    text = if (best != null) "Best: ${formatWeight(best.weightKg!!)} kg × ${best.reps}" else "$done sets",
+                                    text = summaryLabel,
                                     color = RowexAccent,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
@@ -1381,6 +1864,7 @@ private fun WorkoutCompleteScreen(
     nowMs: Long,
     volumeKg: Double,
     completedSets: Int,
+    weightUnit: String,
     onDone: () -> Unit
 ) {
     val duration = formatElapsedTimer(session.startTimeEpochMs, session.endTimeEpochMs ?: nowMs)
@@ -1425,7 +1909,7 @@ private fun WorkoutCompleteScreen(
                         Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(30.dp))
                         SummaryMetric(duration, "Duration")
-                        SummaryMetric("${formatWeight(volumeKg)} kg", "Volume")
+                        SummaryMetric("${formatWeight(kgToDisplayWeight(volumeKg, weightUnit))} $weightUnit", "Volume")
                         SummaryMetric("$completedSets", "Sets")
                         Spacer(Modifier.height(38.dp))
                         Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent)

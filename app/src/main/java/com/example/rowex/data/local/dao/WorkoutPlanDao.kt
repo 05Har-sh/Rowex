@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.example.rowex.data.local.entity.TemplateExerciseEntity
 import com.example.rowex.data.local.entity.WorkoutPlanEntity
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +20,7 @@ interface WorkoutPlanDao {
     @Query("SELECT * FROM template_exercises WHERE planId = :planId ORDER BY orderIndex ASC")
     suspend fun getTemplateExercisesForPlan(planId: String): List<TemplateExerciseEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertWorkoutPlan(plan: WorkoutPlanEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -33,4 +34,7 @@ interface WorkoutPlanDao {
 
     @Query("DELETE FROM workout_plans WHERE id = :planId")
     suspend fun deleteWorkoutPlan(planId: String)
+
+    @Query("DELETE FROM workout_plans")
+    suspend fun deleteAllPlans()
 }
