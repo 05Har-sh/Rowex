@@ -68,11 +68,17 @@ import com.example.rowex.domain.model.SetType
 import com.example.rowex.domain.model.WorkoutExercise
 import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.domain.model.WorkoutSet
+import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.formatElapsedTimer
 import com.example.rowex.ui.components.formatWeight
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.theme.RowexThemeTokens
 import com.example.rowex.ui.utils.generateSmartWorkoutName
 import kotlinx.coroutines.delay
@@ -82,8 +88,8 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 
-private val CompletedGreenBg = Color(0xFF22C55E).copy(alpha = 0.07f)
-private val CompletedGreenBadge = Color(0xFF22C55E)
+private val CompletedLimeBg = Color(0x33D8FF9C)
+private val CompletedLimeBadge = Color(0xFFD8FF9C)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +104,6 @@ fun ActiveWorkoutScreen(
     val timerState = state.timerState
 
     val view = LocalView.current
-    val spacing = RowexThemeTokens.spacing
     var showSaveScreen by remember { mutableStateOf(false) }
     var showClock by remember { mutableStateOf(false) }
     var showRestTimerSheet by remember { mutableStateOf(false) }
@@ -165,6 +170,12 @@ fun ActiveWorkoutScreen(
         }
     }
 
+    LaunchedEffect(state.isFinished, session) {
+        if (state.isFinished && session == null) {
+            onWorkoutFinished()
+        }
+    }
+
     if (state.isFinished && session != null) {
         AnimatedVisibility(
             visible = true,
@@ -201,12 +212,12 @@ fun ActiveWorkoutScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color(0xFF111111),
         topBar = {
             Column {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = Color(0xFF111111)
                     ),
                     navigationIcon = {
                         IconButton(onClick = onWorkoutFinished) {
@@ -228,21 +239,21 @@ fun ActiveWorkoutScreen(
                                 val secs = (swElapsedMs % 60000) / 1000
                                 Surface(
                                     onClick = { showClock = true },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF143900).copy(alpha = 0.6f),
-                                    border = BorderStroke(1.5.dp, Color(0xFF34C759))
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0x33D8FF9C),
+                                    border = BorderStroke(1.dp, RowexAccent)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(RowexAccent))
                                         Text(
                                             text = String.format(Locale.US, "Stopwatch  %02d:%02d", mins, secs),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = RowexAccent
                                         )
                                     }
                                 }
@@ -250,21 +261,21 @@ fun ActiveWorkoutScreen(
                             isTimerActive -> {
                                 Surface(
                                     onClick = { showClock = true },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF143900).copy(alpha = 0.6f),
-                                    border = BorderStroke(1.5.dp, Color(0xFF34C759))
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0x33D8FF9C),
+                                    border = BorderStroke(1.dp, RowexAccent)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(RowexAccent))
                                         Text(
                                             text = String.format(Locale.US, "Timer  %02d:%02d", timerState.timerRemainingSecs / 60, timerState.timerRemainingSecs % 60),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = RowexAccent
                                         )
                                     }
                                 }
@@ -292,11 +303,11 @@ fun ActiveWorkoutScreen(
                             Button(
                                 onClick = { handleAttemptFinish() },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (validCompletedSetsCount > 0) Color(0xFF0A84FF) else Color(0xFF2C2C2E),
-                                    contentColor = Color.White
+                                    containerColor = if (validCompletedSetsCount > 0) RowexAccent else RowexBorder,
+                                    contentColor = if (validCompletedSetsCount > 0) RowexOnAccent else Color.White
                                 ),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.padding(end = spacing.md)
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.padding(end = 16.dp)
                             ) {
                                 Text("Finish", fontWeight = FontWeight.Bold)
                             }
@@ -318,16 +329,16 @@ fun ActiveWorkoutScreen(
             if (timerState.restRunning && timerState.restRemainingSecs > 0) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF1C1C1E),
-                    border = BorderStroke(1.dp, Color(0xFF2C2C2E))
+                    color = RowexSurface,
+                    border = BorderStroke(1.dp, RowexBorder)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         val progress = (timerState.restRemainingSecs.toFloat() / timerState.restDurationSecs.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = Color(0xFF22C55E),
-                            trackColor = Color(0xFF2C2C2E)
+                            color = RowexAccent,
+                            trackColor = RowexBorder
                         )
                         Row(
                             modifier = Modifier
@@ -340,7 +351,7 @@ fun ActiveWorkoutScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF22C55E), modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Timer, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(20.dp))
                                 Text(
                                     text = "Rest: ${timerState.restRemainingSecs / 60}:${String.format(Locale.US, "%02d", timerState.restRemainingSecs % 60)}",
                                     fontSize = 16.sp,
@@ -352,27 +363,27 @@ fun ActiveWorkoutScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(
                                     onClick = { viewModel.adjustRestTimer(-15) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(50)
                                 ) {
                                     Text("-15s", fontSize = 12.sp, color = Color.White)
                                 }
 
                                 Button(
                                     onClick = { viewModel.adjustRestTimer(15) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(50)
                                 ) {
                                     Text("+15s", fontSize = 12.sp, color = Color.White)
                                 }
 
                                 Button(
                                     onClick = { viewModel.skipRestTimer() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(50)
                                 ) {
                                     Text("Skip", fontSize = 12.sp, color = Color(0xFFFF3B30))
                                 }
@@ -436,163 +447,140 @@ fun ActiveWorkoutScreen(
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF0A84FF).copy(alpha = 0.12f))
-                                    .border(BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.25f)), CircleShape),
+                                    .background(Color(0x33D8FF9C))
+                                    .border(BorderStroke(1.dp, RowexAccent), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Bolt,
                                     contentDescription = null,
                                     modifier = Modifier.size(34.dp),
-                                    tint = Color(0xFF0A84FF)
+                                    tint = RowexAccent
                                 )
                             }
                             Spacer(Modifier.height(16.dp))
-                            Text("Get Started", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
                             Text(
-                                "Add exercises or pick a routine to start your workout",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Color(0xFF8E8E93),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+                                text = "Get Started",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
-
-                            Button(
-                                onClick = onAddExercise,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth().height(52.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Add exercises or pick a routine to start your workout",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = RowexMuted,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
-                } else {
-                    items(itemsList, key = { it.id }) { exercise ->
-                        val isDragging = exercise.id == draggingId
-                        val itemIndex = itemsList.indexOfFirst { it.id == exercise.id }
+                }
 
-                        val rawTranslationY = if (isDragging) {
-                            dragAbsoluteOffsetY
-                        } else if (draggingId != null && initialItemIndex != -1 && targetIndex != -1) {
-                            when {
-                                initialItemIndex < targetIndex && itemIndex in (initialItemIndex + 1)..targetIndex -> -estimatedSlotHeightPx
-                                initialItemIndex > targetIndex && itemIndex in targetIndex until initialItemIndex -> estimatedSlotHeightPx
-                                else -> 0f
+                items(itemsList, key = { it.id }) { exercise ->
+                    val isDragging = exercise.id == draggingId
+                    val indexInList = itemsList.indexOfFirst { it.id == exercise.id }
+
+                    val rawTranslationY = if (isDragging) {
+                        dragAbsoluteOffsetY
+                    } else if (draggingId != null && targetIndex != -1 && initialItemIndex != -1) {
+                        if (initialItemIndex < targetIndex && indexInList in (initialItemIndex + 1)..targetIndex) {
+                            -estimatedSlotHeightPx
+                        } else if (initialItemIndex > targetIndex && indexInList in targetIndex until initialItemIndex) {
+                            estimatedSlotHeightPx
+                        } else 0f
+                    } else 0f
+
+                    val animatedTranslationY by animateFloatAsState(
+                        targetValue = rawTranslationY,
+                        animationSpec = if (isDragging) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                        label = "cardTranslationY"
+                    )
+
+                    ActiveExerciseCard(
+                        exercise = exercise,
+                        isDragging = isDragging,
+                        translationY = animatedTranslationY,
+                        onRestClick = {
+                            restExerciseTargetName = exercise.exerciseName
+                            showRestTimerSheet = true
+                        },
+                        onAddSet = { viewModel.addSet(exercise) },
+                        onOpenPlateCalc = { target ->
+                            plateCalcTargetKg = target
+                            showPlateCalculator = true
+                        },
+                        onRequestRemove = { exerciseToDelete = exercise },
+                        onNoteChanged = { viewModel.updateExerciseNotes(exercise.id, it) },
+                        onToggleSet = { set, weight, reps ->
+                            view.performHapticFeedback(
+                                if (!set.isCompleted) HapticFeedbackConstants.CONTEXT_CLICK
+                                else HapticFeedbackConstants.CLOCK_TICK
+                            )
+                            viewModel.toggleSetCompletion(set, weight, reps)
+                        },
+                        onUpdateSetValues = { set, weight, reps, setType ->
+                            viewModel.updateSetValues(set, weight, reps, setType)
+                        },
+                        onDragStart = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            draggingId = exercise.id
+                            initialItemIndex = itemsList.indexOfFirst { it.id == exercise.id }
+                            dragAbsoluteOffsetY = 0f
+                        },
+                        onDragMove = { dy ->
+                            dragAbsoluteOffsetY += dy
+                        },
+                        onDragEnd = {
+                            if (initialItemIndex != -1 && targetIndex != -1 && initialItemIndex != targetIndex) {
+                                val mutable = itemsList.toMutableList()
+                                val item = mutable.removeAt(initialItemIndex)
+                                mutable.add(targetIndex, item)
+                                itemsList = mutable
+                                viewModel.reorderExercises(mutable)
                             }
-                        } else {
-                            0f
+                            draggingId = null
+                            dragAbsoluteOffsetY = 0f
+                            initialItemIndex = -1
                         }
+                    )
+                }
 
-                        val animatedTranslationY by animateFloatAsState(
-                            targetValue = rawTranslationY,
-                            animationSpec = if (isDragging) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-                            label = "cardTranslationY"
-                        )
-
-                        ActiveExerciseCard(
-                            exercise = exercise,
-                            isDragging = isDragging,
-                            translationY = animatedTranslationY,
-                            onRestClick = {
-                                restExerciseTargetName = exercise.exerciseName
-                                showRestTimerSheet = true
-                            },
-                            onAddSet = { viewModel.addSet(exercise) },
-                            onOpenPlateCalc = { target ->
-                                plateCalcTargetKg = target
-                                showPlateCalculator = true
-                            },
-                            onRequestRemove = { exerciseToDelete = exercise },
-                            onNoteChanged = { viewModel.updateExerciseNotes(exercise.id, it) },
-                            onToggleSet = { set, weight, reps ->
-                                view.performHapticFeedback(
-                                    if (!set.isCompleted) HapticFeedbackConstants.CONTEXT_CLICK
-                                    else HapticFeedbackConstants.CLOCK_TICK
-                                )
-                                viewModel.toggleSetCompletion(set, weight, reps)
-                            },
-                            onUpdateSetValues = { set, weight, reps, setType ->
-                                viewModel.updateSetValues(set, weight, reps, setType)
-                            },
-                            onDragStart = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                draggingId = exercise.id
-                                initialItemIndex = itemsList.indexOfFirst { it.id == exercise.id }
-                                dragAbsoluteOffsetY = 0f
-                            },
-                            onDragMove = { dy ->
-                                dragAbsoluteOffsetY += dy
-                            },
-                            onDragEnd = {
-                                if (initialItemIndex != -1 && targetIndex != -1 && initialItemIndex != targetIndex) {
-                                    val mutable = itemsList.toMutableList()
-                                    val item = mutable.removeAt(initialItemIndex)
-                                    mutable.add(targetIndex, item)
-                                    itemsList = mutable
-                                    viewModel.reorderExercises(mutable)
-                                }
-                                draggingId = null
-                                dragAbsoluteOffsetY = 0f
-                                initialItemIndex = -1
-                            }
-                        )
-                    }
-
-                    item {
-                        Button(
-                            onClick = onAddExercise,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
+                item {
+                    Button(
+                        onClick = onAddExercise,
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = RowexOnAccent, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
                     }
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.Center
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        TextButton(
-                            onClick = { showDiscardDialog = true }
-                        ) {
-                            Text(
-                                "Discard Workout",
-                                color = Color(0xFFFF3B30),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Text(
+                            text = "Discard Workout",
+                            color = Color(0xFFFF3B30),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { showDiscardDialog = true }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
         }
-    }
-
-    if (showClock) {
-        ClockSheet(
-            swRunning = timerState.swRunning,
-            swElapsedMs = swElapsedMs,
-            onToggleStopwatch = { viewModel.toggleStopwatch() },
-            onResetStopwatch = { viewModel.resetStopwatch() },
-            timerRemaining = timerState.timerRemainingSecs,
-            timerTargetSecs = timerState.timerTargetSecs,
-            timerRunning = timerState.timerRunning,
-            onSelectTimerSecs = { secs -> viewModel.setTimerTarget(secs) },
-            onToggleTimer = { viewModel.toggleTimer() },
-            onResetTimer = { viewModel.resetTimer() },
-            onDismiss = { showClock = false }
-        )
     }
 
     if (showPlateCalculator) {
@@ -604,80 +592,71 @@ fun ActiveWorkoutScreen(
 
     if (showRestTimerSheet) {
         RestTimerSheet(
-            exerciseName = restExerciseTargetName.ifBlank { "Workout" },
+            exerciseName = restExerciseTargetName,
             selectedDuration = chosenRestDurationSecs,
             remainingSeconds = timerState.restRemainingSecs,
             isRunning = timerState.restRunning,
-            onDurationSelected = { secs ->
-                chosenRestDurationSecs = secs
-                viewModel.setRestDuration(secs)
-            },
-            onStart = {
-                viewModel.startRestTimer(restExerciseTargetName.ifBlank { "Workout" }, chosenRestDurationSecs)
-                showRestTimerSheet = false
-            },
+            onDurationSelected = { chosenRestDurationSecs = it },
+            onStart = { viewModel.startRestTimer(restExerciseTargetName, chosenRestDurationSecs) },
             onToggle = { viewModel.toggleRestTimerRunning() },
             onDone = { showRestTimerSheet = false }
         )
     }
 
-    exerciseToDelete?.let { target ->
-        RowexConfirmDialog(
-            title = "Remove ${target.exerciseName}?",
-            message = "Are you sure you want to remove this exercise and its logged sets from this workout?",
-            confirmLabel = "Remove",
-            isDestructive = true,
-            onConfirm = {
-                viewModel.removeExercise(target.id)
-                exerciseToDelete = null
-            },
-            onDismiss = { exerciseToDelete = null }
+    if (showClock) {
+        ClockSheet(
+            swElapsedMs = swElapsedMs,
+            swRunning = timerState.swRunning,
+            timerRemainingSecs = timerState.timerRemainingSecs,
+            timerRunning = timerState.timerRunning,
+            timerTargetSecs = timerState.timerTargetSecs,
+            onToggleStopwatch = { viewModel.toggleStopwatch() },
+            onResetStopwatch = { viewModel.resetStopwatch() },
+            onSetTimerTarget = { secs -> viewModel.setTimerTarget(secs) },
+            onToggleTimer = { viewModel.toggleTimer() },
+            onResetTimer = { viewModel.resetTimer() },
+            onDismiss = { showClock = false }
         )
     }
 
-    if (showEmptyWorkoutDialog && session != null) {
-        AlertDialog(
-            onDismissRequest = { showEmptyWorkoutDialog = false },
-            title = { Text("Log Workout", color = Color.White, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "You haven't completed any sets or exercises yet. Please complete at least one set with reps before saving, or discard this workout.",
-                    color = Color(0xFF8E8E93)
-                )
-            },
-            containerColor = Color(0xFF1C1C1E),
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showEmptyWorkoutDialog = false
-                        viewModel.discardWorkout()
-                        onWorkoutFinished()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF3B30))
-                ) {
-                    Text("Discard Workout", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmptyWorkoutDialog = false }) {
-                    Text("Keep Editing", color = Color(0xFF0A84FF))
-                }
-            }
-        )
-    }
-
-    if (showDiscardDialog && session != null) {
+    if (showDiscardDialog) {
         RowexConfirmDialog(
             title = "Discard Workout?",
-            message = "This will permanently remove this workout and its sets.",
+            message = "Are you sure you want to discard this workout? All progress will be lost.",
             confirmLabel = "Discard",
             isDestructive = true,
             onConfirm = {
-                showDiscardDialog = false
                 viewModel.discardWorkout()
-                onWorkoutFinished()
+                showDiscardDialog = false
             },
             onDismiss = { showDiscardDialog = false }
+        )
+    }
+
+    if (showEmptyWorkoutDialog) {
+        RowexConfirmDialog(
+            title = "Empty Workout",
+            message = "Add at least one completed set before finishing your workout.",
+            confirmLabel = "Add Exercise",
+            onConfirm = {
+                showEmptyWorkoutDialog = false
+                onAddExercise()
+            },
+            onDismiss = { showEmptyWorkoutDialog = false }
+        )
+    }
+
+    exerciseToDelete?.let { exercise ->
+        RowexConfirmDialog(
+            title = "Remove Exercise?",
+            message = "Remove \"${exercise.exerciseName}\" from this workout?",
+            confirmLabel = "Remove",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.removeExercise(exercise.id)
+                exerciseToDelete = null
+            },
+            onDismiss = { exerciseToDelete = null }
         )
     }
 }
@@ -689,30 +668,30 @@ private fun WorkoutMetricsBar(
     volumeKg: Double,
     completedSets: Int
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+    Surface(
+        color = Color(0xFF111111),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        WorkoutMetric("Duration", formatElapsedTimer(session.startTimeEpochMs, nowMs), true)
-        WorkoutMetric("Volume", "${formatWeight(volumeKg)} kg")
-        WorkoutMetric("Sets", "$completedSets")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WorkoutMetric("Duration", formatElapsedTimer(session.startTimeEpochMs, nowMs), accentColor = RowexAccent)
+            WorkoutMetric("Volume", "${formatWeight(volumeKg)} kg")
+            WorkoutMetric("Sets", "$completedSets")
+        }
     }
 }
 
 @Composable
-private fun WorkoutMetric(label: String, value: String, accent: Boolean = false) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color(0xFF8E8E93))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (accent) Color(0xFF0A84FF) else Color.White
-        )
+private fun WorkoutMetric(label: String, value: String, accentColor: Color = Color.White) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = RowexMuted)
+        Spacer(Modifier.height(2.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accentColor)
     }
 }
 
@@ -743,67 +722,42 @@ private fun ActiveExerciseCard(
 
     val scale by animateFloatAsState(
         targetValue = if (isDragging) 1.04f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "dragScale"
     )
 
-    val cardAlpha by animateFloatAsState(
-        targetValue = if (isDragging) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "dragAlpha"
-    )
-
-    Column(
+    GlassCard(
         modifier = modifier
-            .fillMaxWidth()
-            .zIndex(if (isDragging) 10f else 0f)
+            .zIndex(if (isDragging) 10f else 1f)
             .graphicsLayer {
                 this.translationY = translationY
                 scaleX = scale
                 scaleY = scale
-                alpha = cardAlpha
-                shadowElevation = if (isDragging) 16.dp.toPx() else 0f
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1C1C1E))
-            .border(
-                BorderStroke(
-                    width = if (isDragging) 2.dp else 1.dp,
-                    color = if (isDragging) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
-                ),
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = exercise.exerciseName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0A84FF),
+                    color = RowexAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (exercise.notes.isNotBlank()) {
-                    Spacer(Modifier.width(6.dp))
+                if (showNote) {
                     Icon(
                         imageVector = Icons.Default.NoteAdd,
                         contentDescription = "Has note",
-                        tint = Color(0xFF0A84FF),
+                        tint = RowexAccent,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -812,8 +766,9 @@ private fun ActiveExerciseCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 Surface(
                     onClick = onRestClick,
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF2C2C2E)
+                    shape = RoundedCornerShape(50),
+                    color = RowexBorder,
+                    border = BorderStroke(1.dp, RowexBorder)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -832,7 +787,7 @@ private fun ActiveExerciseCard(
 
                 Box {
                     IconButton(onClick = { showOverflowMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = Color(0xFF8E8E93))
+                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = RowexMuted)
                     }
                     DropdownMenu(
                         expanded = showOverflowMenu,
@@ -863,22 +818,15 @@ private fun ActiveExerciseCard(
                     }
                 }
 
-                // Drag Handle Icon with detectDragGesturesAfterLongPress for smooth long-press drag
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
                         .pointerInput(exercise.id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    onDragStart()
-                                },
-                                onDragEnd = {
-                                    onDragEnd()
-                                },
-                                onDragCancel = {
-                                    onDragEnd()
-                                },
+                                onDragStart = { onDragStart() },
+                                onDragEnd = { onDragEnd() },
+                                onDragCancel = { onDragEnd() },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
                                     onDragMove(dragAmount.y)
@@ -890,7 +838,7 @@ private fun ActiveExerciseCard(
                     Icon(
                         imageVector = Icons.Rounded.DragIndicator,
                         contentDescription = "Reorder Exercise",
-                        tint = if (isDragging) Color(0xFF0A84FF) else Color(0xFF8E8E93),
+                        tint = if (isDragging) RowexAccent else RowexMuted,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -905,18 +853,18 @@ private fun ActiveExerciseCard(
                     noteText = it
                     onNoteChanged(it)
                 },
-                placeholder = { Text("Add exercise note...", color = Color(0xFF636366)) },
+                placeholder = { Text("Add exercise note...", color = Color(0x66FFFFFF)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF2C2C2E),
-                    unfocusedContainerColor = Color(0xFF2C2C2E),
-                    focusedBorderColor = Color(0xFF0A84FF),
-                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = RowexSurface,
+                    unfocusedContainerColor = RowexSurface,
+                    focusedBorderColor = RowexAccent,
+                    unfocusedBorderColor = RowexBorder,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
             )
         }
@@ -954,9 +902,9 @@ private fun ActiveExerciseCard(
             Surface(
                 onClick = onAddSet,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1B1E24),
-                border = BorderStroke(1.dp, Color(0xFF2C2C2E))
+                shape = RoundedCornerShape(50),
+                color = RowexBorder,
+                border = BorderStroke(1.dp, RowexBorder)
             ) {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -991,8 +939,9 @@ private fun CardioActivityRow(exercise: WorkoutExercise) {
     val elapsedSecs = (totalMs / 1000).toInt()
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF2C2C2E),
+        shape = RoundedCornerShape(20.dp),
+        color = RowexSurface,
+        border = BorderStroke(1.dp, RowexBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1001,7 +950,7 @@ private fun CardioActivityRow(exercise: WorkoutExercise) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("CARDIO ACTIVITY", color = Color(0xFF8E8E93), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("CARDIO ACTIVITY", color = RowexMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = String.format(Locale.US, "%02d:%02d", elapsedSecs / 60, elapsedSecs % 60),
@@ -1021,10 +970,10 @@ private fun CardioActivityRow(exercise: WorkoutExercise) {
                         isRunning = true
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = if (isRunning) Color(0xFFFF3B30) else Color(0xFF22C55E)),
-                shape = RoundedCornerShape(12.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = if (isRunning) Color(0xFFFF3B30) else RowexAccent, contentColor = if (isRunning) Color.White else RowexOnAccent),
+                shape = RoundedCornerShape(50)
             ) {
-                Text(if (isRunning) "Pause" else "Start Activity", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (isRunning) "Pause" else "Start Activity", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1036,7 +985,7 @@ private fun SetHeader(text: String, modifier: Modifier = Modifier) {
         text = text,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFF8E8E93),
+        color = RowexMuted,
         modifier = modifier,
         textAlign = TextAlign.Center,
         maxLines = 1
@@ -1060,7 +1009,7 @@ private fun ActiveSetRow(
     }
 
     val rowColor by animateColorAsState(
-        targetValue = if (set.isCompleted) CompletedGreenBg else Color.Transparent,
+        targetValue = if (set.isCompleted) CompletedLimeBg else Color.Transparent,
         animationSpec = tween(220),
         label = "completedSetColor"
     )
@@ -1068,7 +1017,7 @@ private fun ActiveSetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(rowColor)
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1077,7 +1026,7 @@ private fun ActiveSetRow(
             SetType.WARMUP -> Color(0xFFD97706)
             SetType.DROP -> Color(0xFF9333EA)
             SetType.FAILURE -> Color(0xFFFF3B30)
-            else -> Color(0xFF2C2C2E)
+            else -> RowexBorder
         }
         val setTypeLabel = when (currentSetType) {
             SetType.WARMUP -> "W"
@@ -1090,7 +1039,7 @@ private fun ActiveSetRow(
             modifier = Modifier
                 .width(42.dp)
                 .height(48.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(50))
                 .background(setTypeBg)
                 .clickable {
                     currentSetType = when (currentSetType) {
@@ -1135,7 +1084,7 @@ private fun ActiveSetRow(
             Text(
                 text = prevText,
                 fontSize = 13.sp,
-                color = Color(0xFF8E8E93),
+                color = RowexMuted,
                 textAlign = TextAlign.Center,
                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
             )
@@ -1170,14 +1119,14 @@ private fun ActiveSetRow(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (set.isCompleted) CompletedGreenBadge else Color(0xFF2C2C2E)),
+                    .clip(CircleShape)
+                    .background(if (set.isCompleted) CompletedLimeBadge else RowexBorder),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Check,
                     contentDescription = "Complete set",
-                    tint = if (set.isCompleted) Color.White else Color(0xFF8E8E93)
+                    tint = if (set.isCompleted) RowexOnAccent else RowexMuted
                 )
             }
         }
@@ -1196,8 +1145,9 @@ private fun SetValueField(
         modifier = modifier
             .padding(horizontal = 3.dp)
             .height(48.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF2C2C2E)
+        shape = RoundedCornerShape(14.dp),
+        color = RowexSurface,
+        border = BorderStroke(1.dp, RowexBorder)
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -1218,7 +1168,7 @@ private fun SetValueField(
                     imeAction = ImeAction.Next
                 ),
                 singleLine = true,
-                cursorBrush = SolidColor(Color(0xFF0A84FF)),
+                cursorBrush = SolidColor(RowexAccent),
                 decorationBox = { innerTextField ->
                     Box(
                         contentAlignment = Alignment.Center,
@@ -1228,7 +1178,7 @@ private fun SetValueField(
                             Text(
                                 text = hint,
                                 style = TextStyle(
-                                    color = Color(0xFF636366),
+                                    color = Color(0x66FFFFFF),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
@@ -1270,7 +1220,7 @@ private fun SaveWorkoutScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -1279,7 +1229,7 @@ private fun SaveWorkoutScreen(
                     }
                 },
                 title = { Text("Save Workout", textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111))
             )
         }
     ) { padding ->
@@ -1300,15 +1250,15 @@ private fun SaveWorkoutScreen(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Workout Name", color = Color(0xFF8E8E93)) },
-                        placeholder = { Text("e.g. Chest & Shoulders", color = Color(0xFF636366)) },
+                        label = { Text("Workout Name", color = RowexMuted) },
+                        placeholder = { Text("e.g. Chest & Shoulders", color = Color(0x66FFFFFF)) },
                         textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFF1C1C1E),
-                            unfocusedContainerColor = Color(0xFF1C1C1E),
-                            focusedBorderColor = Color(0xFF0A84FF),
-                            unfocusedBorderColor = Color(0xFF2C2C2E)
+                            focusedContainerColor = RowexSurface,
+                            unfocusedContainerColor = RowexSurface,
+                            focusedBorderColor = RowexAccent,
+                            unfocusedBorderColor = RowexBorder
                         ),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -1319,14 +1269,14 @@ private fun SaveWorkoutScreen(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Session Notes", color = Color(0xFF8E8E93)) },
-                        placeholder = { Text("How did your workout go?", color = Color(0xFF636366)) },
-                        shape = RoundedCornerShape(12.dp),
+                        label = { Text("Session Notes", color = RowexMuted) },
+                        placeholder = { Text("How did your workout go?", color = Color(0x66FFFFFF)) },
+                        shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFF1C1C1E),
-                            unfocusedContainerColor = Color(0xFF1C1C1E),
-                            focusedBorderColor = Color(0xFF0A84FF),
-                            unfocusedBorderColor = Color(0xFF2C2C2E),
+                            focusedContainerColor = RowexSurface,
+                            unfocusedContainerColor = RowexSurface,
+                            focusedBorderColor = RowexAccent,
+                            unfocusedBorderColor = RowexBorder,
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White
                         ),
@@ -1347,34 +1297,32 @@ private fun SaveWorkoutScreen(
                     }
                 }
 
-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
+                item { HorizontalDivider(color = RowexBorder) }
                 item { SaveDetailRow(Icons.Default.CalendarToday, "Started Date", dateLabel) }
-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
+                item { HorizontalDivider(color = RowexBorder) }
                 item { SaveDetailRow(Icons.Default.FitnessCenter, "Exercises Completed", "${session.exercises.size}") }
-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
+                item { HorizontalDivider(color = RowexBorder) }
 
                 if (session.exercises.isNotEmpty()) {
                     item {
-                        Text("Exercise Summary", color = Color(0xFF8E8E93), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Exercise Summary", color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     items(session.exercises) { ex ->
                         val done = ex.sets.count { it.isCompleted }
                         val best = ex.sets.filter { it.isCompleted && it.weightKg != null && it.reps != null && it.reps > 0 }
                             .maxByOrNull { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1C1C1E),
-                            modifier = Modifier.fillMaxWidth()
+                        GlassCard(
+                            contentPadding = PaddingValues(14.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(ex.exerciseName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Text(
                                     text = if (best != null) "Best: ${formatWeight(best.weightKg!!)} kg × ${best.reps}" else "$done sets",
-                                    color = Color(0xFF0A84FF),
+                                    color = RowexAccent,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1386,15 +1334,15 @@ private fun SaveWorkoutScreen(
 
             Button(
                 onClick = { onSave(title, notes) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
                     .height(54.dp),
                 enabled = title.isNotBlank()
             ) {
-                Text("Save Workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Save Workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
             }
         }
     }
@@ -1403,7 +1351,7 @@ private fun SaveWorkoutScreen(
 @Composable
 private fun SaveMetric(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color(0xFF8E8E93))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = RowexMuted)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
     }
@@ -1419,11 +1367,11 @@ private fun SaveDetailRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.weight(1f))
-        Text(value, color = Color(0xFF8E8E93))
+        Text(value, color = RowexMuted)
     }
 }
 
@@ -1438,15 +1386,15 @@ private fun WorkoutCompleteScreen(
     val duration = formatElapsedTimer(session.startTimeEpochMs, session.endTimeEpochMs ?: nowMs)
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = Color(0xFF000000),
+            containerColor = Color(0xFF111111),
             bottomBar = {
                 Button(
                     onClick = onDone,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp)
                 ) {
-                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RowexOnAccent)
                 }
             }
         ) { padding ->
@@ -1459,34 +1407,34 @@ private fun WorkoutCompleteScreen(
                 Text(
                     "Workout saved",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF8E8E93),
+                    color = RowexMuted,
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 Spacer(Modifier.height(28.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = Color(0xFF1C1C1E),
-                    border = BorderStroke(1.dp, Color(0xFF2C2C2E))
+                    shape = RoundedCornerShape(28.dp),
+                    color = RowexAccent,
+                    border = BorderStroke(1.dp, RowexAccent)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(30.dp))
                         SummaryMetric(duration, "Duration")
                         SummaryMetric("${formatWeight(volumeKg)} kg", "Volume")
                         SummaryMetric("$completedSets", "Sets")
                         Spacer(Modifier.height(38.dp))
-                        Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent)
                     }
                 }
                 Spacer(Modifier.height(22.dp))
                 Text(
                     "${session.exercises.size} exercises · $completedSets sets completed",
-                    color = Color(0xFF8E8E93)
+                    color = RowexMuted
                 )
             }
         }
@@ -1495,6 +1443,256 @@ private fun WorkoutCompleteScreen(
             sessionId = session.id,
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+@Composable
+private fun SummaryMetric(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = RowexOnAccent.copy(alpha = 0.8f))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RestTimerSheet(
+    exerciseName: String,
+    selectedDuration: Int,
+    remainingSeconds: Int,
+    isRunning: Boolean,
+    onDurationSelected: (Int) -> Unit,
+    onStart: () -> Unit,
+    onToggle: () -> Unit,
+    onDone: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDone,
+        containerColor = RowexSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (exerciseName.isNotBlank()) "Rest Timer ($exerciseName)" else "Rest Timer",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            val displaySecs = if (isRunning) remainingSeconds else selectedDuration
+            Text(
+                text = String.format(Locale.US, "%02d:%02d", displaySecs / 60, displaySecs % 60),
+                fontSize = 54.sp,
+                fontWeight = FontWeight.Bold,
+                color = RowexAccent
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 60, 90, 120, 180).forEach { dur ->
+                    val isSelected = selectedDuration == dur
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isSelected) RowexAccent else RowexBorder)
+                            .border(1.dp, if (isSelected) RowexAccent else RowexBorder, RoundedCornerShape(50))
+                            .clickable { onDurationSelected(dur) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (dur < 60) "${dur}s" else "${dur / 60}m",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) RowexOnAccent else Color.White
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!isRunning) {
+                    Button(
+                        onClick = onStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Start Timer", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = onToggle,
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Pause", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockSheet(
+    swElapsedMs: Long,
+    swRunning: Boolean,
+    timerRemainingSecs: Int,
+    timerRunning: Boolean,
+    timerTargetSecs: Int,
+    onToggleStopwatch: () -> Unit,
+    onResetStopwatch: () -> Unit,
+    onSetTimerTarget: (Int) -> Unit,
+    onToggleTimer: () -> Unit,
+    onResetTimer: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = RowexSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(RowexBorder)
+                    .border(1.dp, RowexBorder, RoundedCornerShape(50))
+                    .padding(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selectedTab == 0) RowexAccent else Color.Transparent)
+                        .clickable { selectedTab = 0 },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Stopwatch", color = if (selectedTab == 0) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selectedTab == 1) RowexAccent else Color.Transparent)
+                        .clickable { selectedTab = 1 },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Timer", color = if (selectedTab == 1) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+
+            if (selectedTab == 0) {
+                val mins = (swElapsedMs / 60000)
+                val secs = (swElapsedMs % 60000) / 1000
+                val millis = (swElapsedMs % 1000) / 10
+
+                Text(
+                    text = String.format(Locale.US, "%02d:%02d.%02d", mins, secs, millis),
+                    fontSize = 54.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                Spacer(Modifier.height(36.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(
+                        onClick = onToggleStopwatch,
+                        colors = ButtonDefaults.buttonColors(containerColor = if (swRunning) Color(0xFFFF3B30) else RowexAccent, contentColor = if (swRunning) Color.White else RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text(if (swRunning) "Pause" else "Start", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = onResetStopwatch,
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Reset", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Text(
+                    text = String.format(Locale.US, "%02d:%02d", timerRemainingSecs / 60, timerRemainingSecs % 60),
+                    fontSize = 54.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = RowexAccent
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(30, 60, 120, 300, 600).forEach { target ->
+                        val isSelected = timerTargetSecs == target
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) RowexAccent else RowexBorder)
+                                .border(1.dp, if (isSelected) RowexAccent else RowexBorder, RoundedCornerShape(50))
+                                .clickable { onSetTimerTarget(target) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = if (target < 60) "${target}s" else "${target / 60}m",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) RowexOnAccent else Color.White
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(36.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(
+                        onClick = onToggleTimer,
+                        colors = ButtonDefaults.buttonColors(containerColor = if (timerRunning) Color(0xFFFF3B30) else RowexAccent, contentColor = if (timerRunning) Color.White else RowexOnAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text(if (timerRunning) "Pause" else "Start", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = onResetTimer,
+                        colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Reset", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1591,7 +1789,7 @@ private fun CelebratoryConfettiOverlay(
 
     val particles = remember(density) {
         val palette = listOf(
-            Color(0xFF0A84FF), // Primary Blue
+            RowexAccent,       // Lime Accent
             Color(0xFF38BDF8), // Cyan / Light Blue
             Color(0xFFFFD60A), // Gold / Yellow
             Color(0xFF22C55E), // Vibrant Green
@@ -1702,214 +1900,6 @@ private fun CelebratoryConfettiOverlay(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SummaryMetric(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF8E8E93))
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RestTimerSheet(
-    exerciseName: String,
-    selectedDuration: Int,
-    remainingSeconds: Int,
-    isRunning: Boolean,
-    onDurationSelected: (Int) -> Unit,
-    onStart: () -> Unit,
-    onToggle: () -> Unit,
-    onDone: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDone,
-        containerColor = Color(0xFF1C1C1E)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = if (exerciseName.isNotBlank()) "Rest Timer ($exerciseName)" else "Rest Timer",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = if (isRunning) "${remainingSeconds / 60}:${String.format(Locale.US, "%02d", remainingSeconds % 60)}" else "${selectedDuration / 60}:${String.format(Locale.US, "%02d", selectedDuration % 60)}",
-                style = RowexNumericTextStyles.HeroMetric,
-                fontSize = 48.sp,
-                color = Color.White
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(30, 60, 90, 120, 180).forEach { secs ->
-                    FilterChip(
-                        selected = selectedDuration == secs,
-                        onClick = { onDurationSelected(secs) },
-                        label = { Text("${secs}s") }
-                    )
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    if (isRunning) {
-                        onToggle()
-                    } else {
-                        onStart()
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) {
-                Text(
-                    text = if (isRunning) "Pause Rest Timer" else "Start Rest Timer (${selectedDuration}s)",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ClockSheet(
-    swRunning: Boolean,
-    swElapsedMs: Long,
-    onToggleStopwatch: () -> Unit,
-    onResetStopwatch: () -> Unit,
-    timerRemaining: Int,
-    timerTargetSecs: Int,
-    timerRunning: Boolean,
-    onSelectTimerSecs: (Int) -> Unit,
-    onToggleTimer: () -> Unit,
-    onResetTimer: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1C1C1E)
-    ) {
-        var isStopwatchMode by remember { mutableStateOf(true) }
-
-        val swMins = (swElapsedMs / 60000)
-        val swSecs = (swElapsedMs % 60000) / 1000
-        val swMillis = (swElapsedMs % 1000) / 10
-
-        val isStopwatchActive = swRunning || swElapsedMs > 0L
-        val isTimerActive = timerRunning || (timerRemaining < timerTargetSecs)
-
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = isStopwatchMode,
-                    onClick = {
-                        if (!isTimerActive) {
-                            isStopwatchMode = true
-                        }
-                    },
-                    enabled = !isTimerActive,
-                    label = { Text(if (isTimerActive) "Stopwatch (Locked)" else "Stopwatch") }
-                )
-                FilterChip(
-                    selected = !isStopwatchMode,
-                    onClick = {
-                        if (!isStopwatchActive) {
-                            isStopwatchMode = false
-                        }
-                    },
-                    enabled = !isStopwatchActive,
-                    label = { Text(if (isStopwatchActive) "Timer (Locked)" else "Timer") }
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            if (isStopwatchMode) {
-                Text(
-                    text = String.format(Locale.US, "%02d:%02d.%02d", swMins, swSecs, swMillis),
-                    style = RowexNumericTextStyles.HeroMetric,
-                    fontSize = 52.sp,
-                    color = Color.White
-                )
-
-                Spacer(Modifier.height(28.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Button(
-                        onClick = onToggleStopwatch,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text(if (swRunning) "Pause" else "Start", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = onResetStopwatch,
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text("Reset", color = Color.White)
-                    }
-                }
-            } else {
-                Text(
-                    text = String.format(Locale.US, "%02d:%02d", timerRemaining / 60, timerRemaining % 60),
-                    style = RowexNumericTextStyles.HeroMetric,
-                    fontSize = 52.sp,
-                    color = Color.White
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30, 60, 180, 300, 600).forEach { secs ->
-                        FilterChip(
-                            selected = timerTargetSecs == secs,
-                            onClick = {
-                                if (!timerRunning) {
-                                    onSelectTimerSecs(secs)
-                                }
-                            },
-                            label = { Text("${secs / 60}m") }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Button(
-                        onClick = onToggleTimer,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text(if (timerRunning) "Pause" else "Start", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = onResetTimer,
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text("Reset", color = Color.White)
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
         }
     }
 }

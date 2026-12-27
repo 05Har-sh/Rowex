@@ -6,20 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -31,35 +18,17 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,17 +36,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rowex.domain.model.WorkoutPlan
 import com.example.rowex.domain.model.WorkoutSession
-import com.example.rowex.ui.components.RowexBadge
-import com.example.rowex.ui.components.RowexCard
-import com.example.rowex.ui.components.RowexEmptyState
-import com.example.rowex.ui.components.RowexLoadingState
-import com.example.rowex.ui.components.RowexMetricTile
-import com.example.rowex.ui.components.RowexSectionHeader
-import com.example.rowex.ui.components.formatDurationShort
-import com.example.rowex.ui.components.formatElapsedTimer
-import com.example.rowex.ui.components.formatVolumeCompact
+import com.example.rowex.ui.components.*
+import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexLavender
+import com.example.rowex.ui.theme.RowexLime
+import com.example.rowex.ui.theme.RowexMintAqua
+import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
-import com.example.rowex.ui.theme.RowexThemeTokens
+import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexOnLavender
+import com.example.rowex.ui.theme.RowexOnLime
+import com.example.rowex.ui.theme.RowexOnMintAqua
+import com.example.rowex.ui.theme.RowexSurface
+import com.example.rowex.ui.theme.RowexSurfaceContainer
 import com.example.rowex.ui.utils.formatPlural
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -98,18 +70,17 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
-    val spacing = RowexThemeTokens.spacing
     val todayLabel = remember {
         SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
     }
     val greetingName = state.userProfile.name.ifBlank { state.userProfile.username.ifBlank { "Athlete" } }
 
     Scaffold(
-        containerColor = Color(0xFF000000),
+        containerColor = Color(0xFF111111),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF000000)
+                    containerColor = Color(0xFF111111)
                 ),
                 title = {
                     Column {
@@ -122,7 +93,7 @@ fun HomeScreen(
                         Text(
                             text = todayLabel,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF8E8E93)
+                            color = RowexMuted
                         )
                     }
                 }
@@ -157,7 +128,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 24.dp
+                bottom = 120.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -202,21 +173,25 @@ fun HomeScreen(
 
             // 3. Training Summary
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowexSectionHeader(
                         title = "Training Summary",
                         subtitle = "Recorded completed sessions"
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         RowexMetricTile(
                             label = "Workouts",
                             value = "${state.completedSessionsCountThisWeek}",
                             unit = "completed",
                             icon = Icons.Default.CheckCircle,
-                            accentColor = Color(0xFF0A84FF),
+                            accentColor = RowexOnLime,
+                            containerColor = RowexLime,
+                            borderColor = RowexLime,
+                            contentColor = RowexOnLime,
+                            labelColor = RowexOnLime.copy(alpha = 0.72f),
                             modifier = Modifier.weight(1f)
                         )
                         RowexMetricTile(
@@ -224,7 +199,11 @@ fun HomeScreen(
                             value = formatVolumeCompact(recentVolumeKg),
                             unit = "kg",
                             icon = Icons.Default.Bolt,
-                            accentColor = Color(0xFF38BDF8),
+                            accentColor = RowexOnMintAqua,
+                            containerColor = RowexMintAqua,
+                            borderColor = RowexMintAqua,
+                            contentColor = RowexOnMintAqua,
+                            labelColor = RowexOnMintAqua.copy(alpha = 0.72f),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -255,7 +234,7 @@ fun HomeScreen(
 
             if (state.recentPlans.isEmpty()) {
                 item {
-                    RowexCard {
+                    GlassCard {
                         RowexEmptyState(
                             icon = Icons.Rounded.Layers,
                             title = "No workout plans yet",
@@ -286,14 +265,12 @@ private fun WeeklyGoalHeroCard(
 ) {
     val progressRatio = (completedCount.toFloat() / targetGoal.toFloat()).coerceIn(0f, 1f)
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF1C1C1E),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
+    GlassCard(
+        containerColor = RowexLavender,
+        borderColor = RowexLavender
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
@@ -312,15 +289,15 @@ private fun WeeklyGoalHeroCard(
                         CircularProgressIndicator(
                             progress = { progressRatio },
                             modifier = Modifier.fillMaxSize(),
-                            color = Color(0xFF0A84FF),
-                            trackColor = Color(0xFF2C2C2E),
+                            color = RowexOnLavender,
+                            trackColor = RowexOnLavender.copy(alpha = 0.16f),
                             strokeWidth = 5.dp
                         )
                         Text(
                             text = "$completedCount/$targetGoal",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = RowexOnLavender
                         )
                     }
 
@@ -330,20 +307,20 @@ private fun WeeklyGoalHeroCard(
                                 text = "Weekly Goal",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = RowexOnLavender
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             RowexBadge(
                                 text = "🔥 1 wk streak",
-                                containerColor = Color(0xFF332000),
-                                contentColor = Color(0xFFFBBF24)
+                                containerColor = RowexOnLavender.copy(alpha = 0.12f),
+                                contentColor = RowexOnLavender
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Next Up: $nextRoutineName · ~45 min",
                             fontSize = 13.sp,
-                            color = Color(0xFF8E8E93)
+                            color = RowexOnLavender.copy(alpha = 0.72f)
                         )
                     }
                 }
@@ -351,13 +328,16 @@ private fun WeeklyGoalHeroCard(
 
             Button(
                 onClick = onStart,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RowexSurfaceContainer,
+                    contentColor = RowexLime
+                ),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = RowexLime, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Start Workout", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Start Workout", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RowexLime)
             }
         }
     }
@@ -398,13 +378,7 @@ private fun WorkoutCalendarView(
     val totalSlots = firstDayOfWeekIndex + maxDaysInMonth
     val rows = (totalSlots + 6) / 7
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1C1C1E))
-            .padding(16.dp)
-    ) {
+    GlassCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -464,7 +438,7 @@ private fun WorkoutCalendarView(
                     text = header,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF8E8E93),
+                    color = RowexMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
@@ -486,7 +460,7 @@ private fun WorkoutCalendarView(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp),
+                                .height(42.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (dayNumber in 1..maxDaysInMonth) {
@@ -502,47 +476,60 @@ private fun WorkoutCalendarView(
                                 val isToday = (dateStr == todayDateStr)
 
                                 val bgModifier = when {
-                                    isWorkoutDay -> Modifier
-                                        .size(32.dp)
+                                    isWorkoutDay && isToday -> Modifier
+                                        .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFFDBA74))
+                                        .background(RowexAccent)
+                                        .border(1.5.dp, Color.White, CircleShape)
+                                    isWorkoutDay -> Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(RowexAccent)
                                     isToday -> Modifier
-                                        .size(32.dp)
+                                        .size(34.dp)
                                         .clip(CircleShape)
                                         .border(1.5.dp, Color.White, CircleShape)
-                                    else -> Modifier
+                                    else -> Modifier.size(34.dp)
                                 }
 
                                 val textColor = when {
-                                    isWorkoutDay -> Color(0xFF1C1C1E)
+                                    isWorkoutDay -> RowexOnAccent
                                     isToday -> Color.White
                                     else -> Color.White
                                 }
 
                                 Box(
-                                    modifier = bgModifier,
+                                    modifier = Modifier.size(38.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "$dayNumber",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isWorkoutDay || isToday) FontWeight.Bold else FontWeight.Normal,
-                                        color = textColor
-                                    )
+                                    Box(
+                                        modifier = bgModifier,
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$dayNumber",
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isWorkoutDay || isToday) FontWeight.Bold else FontWeight.Normal,
+                                            color = textColor
+                                        )
+                                    }
                                     if (count >= 1) {
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .size(14.dp)
+                                                .size(15.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF0A84FF)),
+                                                .background(Color(0xFFF5D5FF))
+                                                .border(1.dp, RowexSurface, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "$count",
                                                 fontSize = 9.sp,
+                                                lineHeight = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White
+                                                color = RowexOnLavender,
+                                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                             )
                                         }
                                     }
@@ -576,10 +563,9 @@ private fun ActiveSessionBanner(
         session.exercises.sumOf { it.sets.size }
     }
 
-    RowexCard(
+    GlassCard(
         onClick = onResume,
-        containerColor = Color(0xFF07284A),
-        borderColor = Color(0xFF0A84FF)
+        borderColor = RowexAccent
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -594,18 +580,18 @@ private fun ActiveSessionBanner(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF0A84FF))
+                        .background(RowexAccent)
                 )
                 Text(
                     text = "LIVE SESSION",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0A84FF)
+                    color = RowexAccent
                 )
             }
             RowexBadge(
                 text = formatElapsedTimer(session.startTimeEpochMs, nowMs),
-                containerColor = Color(0xFF1C1C1E),
+                containerColor = RowexBorder,
                 contentColor = Color.White
             )
         }
@@ -621,19 +607,20 @@ private fun ActiveSessionBanner(
         Text(
             text = "${formatPlural(session.exercises.size, "exercise", "exercises")} · $completedSets/$totalSets sets completed",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF8E8E93)
+            color = RowexMuted
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = onResume,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+            colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+            shape = RoundedCornerShape(50),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = RowexOnAccent, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Resume Workout", fontWeight = FontWeight.Bold)
         }
@@ -646,8 +633,8 @@ private fun RecentSessionRow(session: WorkoutSession) {
     val completedSets = remember(session) {
         session.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
     }
-    RowexCard(
-        contentPadding = PaddingValues(14.dp)
+    GlassCard(
+        contentPadding = PaddingValues(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -662,15 +649,15 @@ private fun RecentSessionRow(session: WorkoutSession) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Color(0xFF2C2C2E)),
+                        .clip(CircleShape)
+                        .background(RowexBorder),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.CalendarToday,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = Color(0xFF0A84FF)
+                        tint = RowexAccent
                     )
                 }
                 Column {
@@ -685,7 +672,7 @@ private fun RecentSessionRow(session: WorkoutSession) {
                     Text(
                         text = "${dateFormat.format(Date(session.startTimeEpochMs))} · ${formatPlural(session.exercises.size, "exercise", "exercises")} · ${formatPlural(completedSets, "set", "sets")}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8E8E93),
+                        color = RowexMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -697,12 +684,13 @@ private fun RecentSessionRow(session: WorkoutSession) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 RowexBadge(
-                    text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs)
+                    text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs),
+                    containerColor = RowexBorder
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = Color(0xFF8E8E93),
+                    tint = RowexMuted,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -715,7 +703,7 @@ private fun PlanQuickStartCard(
     plan: WorkoutPlan,
     onStart: () -> Unit
 ) {
-    RowexCard(onClick = onStart) {
+    GlassCard(onClick = onStart) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -734,17 +722,21 @@ private fun PlanQuickStartCard(
                 Text(
                     text = formatPlural(plan.exercises.size, "exercise", "exercises"),
                     style = RowexNumericTextStyles.InlineValue,
-                    color = Color(0xFF8E8E93)
+                    color = RowexMuted
                 )
             }
             FilledTonalIconButton(
                 onClick = onStart,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(44.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = Color(0x33D8FF9C),
+                    contentColor = RowexAccent
+                )
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Start ${plan.name}",
-                    tint = Color(0xFF0A84FF)
+                    tint = RowexAccent
                 )
             }
         }

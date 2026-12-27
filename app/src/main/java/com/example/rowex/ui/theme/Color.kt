@@ -2,7 +2,43 @@ package com.example.rowex.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Theme Tokens — Clean Daylight Studio
+// Rowex Lime Design System Tokens
+val RowexBg = Color(0xFF111111)
+val RowexSurface = Color(0xFF1C1C1E)
+val RowexField = Color(0xFF26262B)
+val RowexBorder = Color(0xFF2C2C30)
+val RowexAccent = Color(0xFFD8FF9C)
+val RowexOnAccent = Color(0xFF111111)
+val RowexPink = Color(0xFFF9CFFB)
+val RowexMint = Color(0xFFCFFDEB)
+val RowexMuted = Color(0xFF9A9AA0)
+val RowexInk = Color(0xFF111111)
+
+// Rowex Design System Bento & Surface Tokens
+val RowexLime = Color(0xFFD8FC8D)
+val RowexOnLime = Color(0xFF141F00)
+val RowexLavender = Color(0xFFFFFFFF)
+val RowexOnLavender = Color(0xFF281332)
+val RowexMintAqua = Color(0xFFD2FAEB)
+val RowexOnMintAqua = Color(0xFF002019)
+val RowexCardWhite = Color(0xFFFFFFFF)
+val RowexOnCardWhite = Color(0xFF1A1C1A)
+val RowexApricot = Color(0xFFFFC699)
+val RowexOnApricot = Color(0xFF2D1600)
+val RowexSurfaceContainer = Color(0xFF1A1C1A)
+
+// Primary Alias Tokens
+val PrimaryOrange = RowexAccent
+val PureBlack = RowexBg
+val DarkCharcoal = RowexSurface
+val TranslucentGlass = Color(0xCC1C1C1E)
+val PureWhite = Color(0xFFFFFFFF)
+val MutedWhite = RowexMuted
+val SecondaryWhite = Color(0x99FFFFFF)
+val InactiveStroke = RowexBorder
+val SubtleGlassStroke = RowexBorder
+
+// Light Theme Tokens (Fallback)
 val LightBackground = Color(0xFFF5F7FA)
 val LightSurface = Color(0xFFFFFFFF)
 val LightSurfaceVariant = Color(0xFFEBEFF5)
@@ -14,52 +50,52 @@ val LightOnSurfaceVariant = Color(0xFF526071)
 val LightOutline = Color(0xFFC8D2DE)
 val LightOutlineVariant = Color(0xFFE1E7EF)
 
-val LightPrimary = Color(0xFF0A84FF)
-val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = Color(0xFFD2F4E5)
-val LightOnPrimaryContainer = Color(0xFF003823)
+val LightPrimary = RowexAccent
+val LightOnPrimary = RowexOnAccent
+val LightPrimaryContainer = Color(0xFFE8FFC4)
+val LightOnPrimaryContainer = Color(0xFF111111)
 
 val LightSecondary = Color(0xFF0284C7)
 val LightOnSecondary = Color(0xFFFFFFFF)
 val LightSecondaryContainer = Color(0xFFD8F0FD)
 val LightOnSecondaryContainer = Color(0xFF003450)
 
-val LightTertiary = Color(0xFFD97706)
-val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFFEF0D1)
-val LightOnTertiaryContainer = Color(0xFF472500)
+val LightTertiary = RowexAccent
+val LightOnTertiary = RowexOnAccent
+val LightTertiaryContainer = Color(0xFFE8FFC4)
+val LightOnTertiaryContainer = Color(0xFF111111)
 
 val LightError = Color(0xFFDC2626)
 val LightOnError = Color(0xFFFFFFFF)
 val LightErrorContainer = Color(0xFFFEE2E2)
 val LightOnErrorContainer = Color(0xFF690005)
 
-// Dark Theme Tokens — Athletic Obsidian Lab with Single Hero Accent (#0A84FF)
-val DarkBackground = Color(0xFF000000)
-val DarkSurface = Color(0xFF1C1C1E)
-val DarkSurfaceVariant = Color(0xFF252527)
-val DarkSurfaceContainerLow = Color(0xFF111113)
-val DarkSurfaceContainerHigh = Color(0xFF29292B)
-val DarkOnBackground = Color(0xFFFFFFFF)
-val DarkOnSurface = Color(0xFFFFFFFF)
-val DarkOnSurfaceVariant = Color(0xFF929297)
-val DarkOutline = Color(0xFF3A3A3C)
-val DarkOutlineVariant = Color(0xFF29292B)
+// Dark Theme Tokens — Rowex Lime & Obsidian (#111111 background, #D8FF9C accent)
+val DarkBackground = RowexBg
+val DarkSurface = RowexSurface
+val DarkSurfaceVariant = RowexField
+val DarkSurfaceContainerLow = Color(0xFF18181A)
+val DarkSurfaceContainerHigh = Color(0xFF2C2C30)
+val DarkOnBackground = PureWhite
+val DarkOnSurface = PureWhite
+val DarkOnSurfaceVariant = RowexMuted
+val DarkOutline = RowexBorder
+val DarkOutlineVariant = RowexBorder
 
-val DarkPrimary = Color(0xFF0A84FF)
-val DarkOnPrimary = Color(0xFFFFFFFF)
-val DarkPrimaryContainer = Color(0xFF07284A)
-val DarkOnPrimaryContainer = Color(0xFFD1E8FF)
+val DarkPrimary = RowexAccent
+val DarkOnPrimary = RowexOnAccent
+val DarkPrimaryContainer = Color(0x33D8FF9C)
+val DarkOnPrimaryContainer = RowexAccent
 
-val DarkSecondary = Color(0xFF38BDF8)
-val DarkOnSecondary = Color(0xFF002B40)
-val DarkSecondaryContainer = Color(0xFF0C4A6E)
-val DarkOnSecondaryContainer = Color(0xFFBAE6FD)
+val DarkSecondary = PureWhite
+val DarkOnSecondary = RowexInk
+val DarkSecondaryContainer = RowexField
+val DarkOnSecondaryContainer = PureWhite
 
-val DarkTertiary = Color(0xFFFBBF24)
-val DarkOnTertiary = Color(0xFF3B2200)
-val DarkTertiaryContainer = Color(0xFF5C3B04)
-val DarkOnTertiaryContainer = Color(0xFFFDE68A)
+val DarkTertiary = RowexAccent
+val DarkOnTertiary = RowexOnAccent
+val DarkTertiaryContainer = Color(0x33D8FF9C)
+val DarkOnTertiaryContainer = RowexAccent
 
 val DarkError = Color(0xFFF87171)
 val DarkOnError = Color(0xFF450A0A)

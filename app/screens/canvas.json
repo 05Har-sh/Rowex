@@ -1,0 +1,95 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1. Onboarding"
+    },
+    {
+      "file": "Home.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "2. Home"
+    },
+    {
+      "file": "Workouts.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "3. Workouts"
+    },
+    {
+      "file": "ActiveWorkout.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "4. Active workout"
+    },
+    {
+      "file": "GoodJob.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "4b. Good job"
+    },
+    {
+      "file": "ExerciseLibrary.dc.html",
+      "x": 0,
+      "y": 964,
+      "w": 390,
+      "h": 844,
+      "title": "5. Exercise library"
+    },
+    {
+      "file": "CreateEditPlan.dc.html",
+      "x": 470,
+      "y": 964,
+      "w": 390,
+      "h": 844,
+      "title": "6. Routine creator"
+    },
+    {
+      "file": "History.dc.html",
+      "x": 940,
+      "y": 964,
+      "w": 390,
+      "h": 844,
+      "title": "7. History"
+    },
+    {
+      "file": "Progress.dc.html",
+      "x": 1410,
+      "y": 964,
+      "w": 390,
+      "h": 844,
+      "title": "8. Progress"
+    },
+    {
+      "file": "Profile.dc.html",
+      "x": 1880,
+      "y": 964,
+      "w": 390,
+      "h": 844,
+      "title": "9. Profile"
+    },
+    {
+      "file": "BodyMeasurements.dc.html",
+      "x": 0,
+      "y": 1928,
+      "w": 390,
+      "h": 844,
+      "title": "10. Body measurements (new)"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

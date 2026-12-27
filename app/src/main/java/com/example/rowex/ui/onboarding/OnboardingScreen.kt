@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.with
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Male
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +70,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rowex.ui.components.GlassCard
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -82,7 +83,7 @@ fun OnboardingScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF000000)
+        color = Color.Black
     ) {
         Column(
             modifier = Modifier
@@ -165,7 +166,7 @@ fun OnboardingScreen(
                 Text(
                     text = "Your data is private and secure.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E8E93),
+                    color = Color(0xB3FFFFFF),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -183,7 +184,7 @@ fun OnboardingScreen(
                 else -> true
             }
 
-            val buttonColor = if (state.currentStep >= 3) Color(0xFF0789F9) else if (isButtonEnabled) Color(0xFF0789F9) else Color(0xFF2C2C2E)
+            val buttonColor = if (isButtonEnabled) Color(0xFFF66C3F) else Color(0x3328292D)
 
             Button(
                 onClick = {
@@ -196,19 +197,19 @@ fun OnboardingScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = buttonColor,
                     contentColor = Color.White,
-                    disabledContainerColor = Color(0xFF8E8E93).copy(alpha = 0.3f),
-                    disabledContentColor = Color.White.copy(alpha = 0.5f)
+                    disabledContainerColor = Color(0x33FFFFFF),
+                    disabledContentColor = Color(0x66FFFFFF)
                 ),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
                     .height(56.dp)
             ) {
                 Text(
-                    text = if (state.currentStep == 4) "Continue" else "Continue",
+                    text = "Continue",
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -237,21 +238,21 @@ private fun NameStepScreen(
         Text(
             text = "Enter your name to personalize your profile and workout tracking experience.",
             fontSize = 15.sp,
-            color = Color(0xFF8E8E93)
+            color = Color(0xB3FFFFFF)
         )
         Spacer(modifier = Modifier.height(40.dp))
 
         OutlinedTextField(
             value = name,
             onValueChange = onNameChange,
-            placeholder = { Text("Enter your name", color = Color(0xFF636366)) },
+            placeholder = { Text("Enter your name", color = Color(0x66FFFFFF)) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color(0xFF1C1C1E),
-                unfocusedContainerColor = Color(0xFF1C1C1E),
-                focusedBorderColor = Color(0xFF0789F9),
-                unfocusedBorderColor = Color(0xFF2C2C2E),
+                focusedContainerColor = Color(0xCC28292D),
+                unfocusedContainerColor = Color(0xCC28292D),
+                focusedBorderColor = Color(0xFFF66C3F),
+                unfocusedBorderColor = Color(0x26FFFFFF),
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White
             ),
@@ -439,17 +440,17 @@ private fun HeightStepScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1C1C1E))
-                .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xCC28292D))
+                .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(50))
                 .padding(4.dp)
         ) {
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (heightUnit == "cm") Color(0xFF0789F9) else Color.Transparent)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (heightUnit == "cm") Color(0xFFF66C3F) else Color.Transparent)
                     .clickable { onUnitChange("cm") },
                 contentAlignment = Alignment.Center
             ) {
@@ -465,8 +466,8 @@ private fun HeightStepScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (heightUnit == "ft_in") Color(0xFF0789F9) else Color.Transparent)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (heightUnit == "ft_in") Color(0xFFF66C3F) else Color.Transparent)
                     .clickable { onUnitChange("ft_in") },
                 contentAlignment = Alignment.Center
             ) {
@@ -524,21 +525,12 @@ private fun OptionCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
+    GlassCard(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1C1C1E),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(72.dp)
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E),
-                shape = RoundedCornerShape(16.dp)
-            )
+        borderColor = if (isSelected) Color(0xFFF66C3F) else Color(0x26FFFFFF)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -546,7 +538,7 @@ private fun OptionCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = if (isSelected) Color(0xFFF66C3F) else Color.White,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
@@ -562,8 +554,8 @@ private fun OptionCard(
                 selected = isSelected,
                 onClick = null,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = Color(0xFF0789F9),
-                    unselectedColor = Color(0xFF48484A)
+                    selectedColor = Color(0xFFF66C3F),
+                    unselectedColor = Color(0x4DFFFFFF)
                 )
             )
         }
@@ -604,9 +596,9 @@ private fun <T> WheelPicker(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1C1C1E))
-            .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(16.dp)),
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xCC28292D))
+            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(24.dp)),
         contentAlignment = Alignment.Center
     ) {
         // Selection highlight box
@@ -614,7 +606,8 @@ private fun <T> WheelPicker(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .background(Color(0xFF2C2C2E), RoundedCornerShape(12.dp))
+                .background(Color(0x33F66C3F), RoundedCornerShape(14.dp))
+                .border(BorderStroke(1.dp, Color(0xFFF66C3F)), RoundedCornerShape(14.dp))
         )
 
         LazyColumn(
@@ -639,7 +632,7 @@ private fun <T> WheelPicker(
                         text = labelTransform(item),
                         fontSize = if (isSelected) 19.sp else 16.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) Color.White else Color(0xFF8E8E93)
+                        color = if (isSelected) Color.White else Color(0xB3FFFFFF)
                     )
                 }
             }

@@ -1,9 +1,11 @@
 package com.example.rowex.ui.exercises
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,12 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,13 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.rowex.domain.model.EquipmentCategory
-import com.example.rowex.domain.model.ExerciseCategory
-import com.example.rowex.domain.model.MuscleGroup
 import com.example.rowex.domain.model.TrackingType
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +70,8 @@ fun CreateCustomExerciseSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1C1C1E)
+        containerColor = Color(0xFF28292D),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
@@ -90,59 +89,92 @@ fun CreateCustomExerciseSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Exercise Name *", color = Color(0xFF8E8E93)) },
-                placeholder = { Text("e.g. Incline Cable Fly", color = Color(0xFF636366)) },
+                label = { Text("Exercise Name *", color = Color(0xB3FFFFFF)) },
+                placeholder = { Text("e.g. Incline Cable Fly", color = Color(0x66FFFFFF)) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF2C2C2E),
-                    unfocusedContainerColor = Color(0xFF2C2C2E),
-                    focusedBorderColor = Color(0xFF0A84FF),
-                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = Color(0x33FFFFFF),
+                    unfocusedContainerColor = Color(0x33FFFFFF),
+                    focusedBorderColor = Color(0xFFF66C3F),
+                    unfocusedBorderColor = Color(0x26FFFFFF),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Column {
-                Text("Category *", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Category *", color = Color(0xB3FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(categories) { cat ->
-                        FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat) }
-                        )
+                        val isSelected = selectedCategory == cat
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) Color(0xFFF66C3F) else Color(0x33FFFFFF))
+                                .border(1.dp, if (isSelected) Color(0xFFF66C3F) else Color(0x26FFFFFF), RoundedCornerShape(50))
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = cat,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
 
             Column {
-                Text("Equipment *", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Equipment *", color = Color(0xB3FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(equipmentList) { eq ->
-                        FilterChip(
-                            selected = selectedEquipment == eq,
-                            onClick = { selectedEquipment = eq },
-                            label = { Text(eq) }
-                        )
+                        val isSelected = selectedEquipment == eq
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) Color(0xFFF66C3F) else Color(0x33FFFFFF))
+                                .border(1.dp, if (isSelected) Color(0xFFF66C3F) else Color(0x26FFFFFF), RoundedCornerShape(50))
+                                .clickable { selectedEquipment = eq }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = eq,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
 
             Column {
-                Text("Tracking Type *", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Tracking Type *", color = Color(0xB3FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(trackingTypes) { (type, label) ->
-                        FilterChip(
-                            selected = selectedTrackingType == type,
-                            onClick = { selectedTrackingType = type },
-                            label = { Text(label) }
-                        )
+                        val isSelected = selectedTrackingType == type
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) Color(0xFFF66C3F) else Color(0x33FFFFFF))
+                                .border(1.dp, if (isSelected) Color(0xFFF66C3F) else Color(0x26FFFFFF), RoundedCornerShape(50))
+                                .clickable { selectedTrackingType = type }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -157,8 +189,8 @@ fun CreateCustomExerciseSheet(
                     }
                 },
                 enabled = name.trim().isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF66C3F)),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
                 Text("Create Exercise", color = Color.White, fontWeight = FontWeight.Bold)

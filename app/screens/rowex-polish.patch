@@ -1,0 +1,3252 @@
+diff --git a/app/src/main/java/com/example/rowex/ui/active/ActiveWorkoutScreen.kt b/app/src/main/java/com/example/rowex/ui/active/ActiveWorkoutScreen.kt
+index 9aa3c94..90e48da 100644
+--- a/app/src/main/java/com/example/rowex/ui/active/ActiveWorkoutScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/active/ActiveWorkoutScreen.kt
+@@ -1,5 +1,14 @@
+ package com.example.rowex.ui.active
+ 
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.Animatable
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBg
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.animateColorAsState
+@@ -235,7 +244,7 @@ fun ActiveWorkoutScreen(
+                                     Row(
+                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                         verticalAlignment = Alignment.CenterVertically,
+-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
++                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                     ) {
+                                         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                                         Text(
+@@ -257,7 +266,7 @@ fun ActiveWorkoutScreen(
+                                     Row(
+                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                         verticalAlignment = Alignment.CenterVertically,
+-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
++                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                     ) {
+                                         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                                         Text(
+@@ -292,10 +301,10 @@ fun ActiveWorkoutScreen(
+                             Button(
+                                 onClick = { handleAttemptFinish() },
+                                 colors = ButtonDefaults.buttonColors(
+-                                    containerColor = if (validCompletedSetsCount > 0) Color(0xFF0A84FF) else Color(0xFF2C2C2E),
+-                                    contentColor = Color.White
++                                    containerColor = if (validCompletedSetsCount > 0) RowexAccent else RowexBorder,
++                                    contentColor = if (validCompletedSetsCount > 0) RowexOnAccent else Color.White
+                                 ),
+-                                shape = RoundedCornerShape(18.dp),
++                                shape = RoundedCornerShape(20.dp),
+                                 modifier = Modifier.padding(end = spacing.md)
+                             ) {
+                                 Text("Finish", fontWeight = FontWeight.Bold)
+@@ -318,16 +327,21 @@ fun ActiveWorkoutScreen(
+             if (timerState.restRunning && timerState.restRemainingSecs > 0) {
+                 Surface(
+                     modifier = Modifier.fillMaxWidth(),
+-                    color = Color(0xFF1C1C1E),
+-                    border = BorderStroke(1.dp, Color(0xFF2C2C2E))
++                    color = RowexCardSurface,
++                    border = BorderStroke(1.dp, RowexBorder)
+                 ) {
+                     Column(modifier = Modifier.fillMaxWidth()) {
+                         val progress = (timerState.restRemainingSecs.toFloat() / timerState.restDurationSecs.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
++                        val smoothProgress by animateFloatAsState(
++                            targetValue = progress,
++                            animationSpec = tween(400, easing = LinearEasing),
++                            label = "restProgress"
++                        )
+                         LinearProgressIndicator(
+-                            progress = { progress },
++                            progress = { smoothProgress },
+                             modifier = Modifier.fillMaxWidth().height(4.dp),
+                             color = Color(0xFF22C55E),
+-                            trackColor = Color(0xFF2C2C2E)
++                            trackColor = RowexBorder
+                         )
+                         Row(
+                             modifier = Modifier
+@@ -345,14 +359,15 @@ fun ActiveWorkoutScreen(
+                                     text = "Rest: ${timerState.restRemainingSecs / 60}:${String.format(Locale.US, "%02d", timerState.restRemainingSecs % 60)}",
+                                     fontSize = 16.sp,
+                                     fontWeight = FontWeight.Bold,
++                                    style = RowexNumericTextStyles.Timer,
+                                     color = Color.White
+                                 )
+                             }
+ 
+-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                 Button(
+                                     onClick = { viewModel.adjustRestTimer(-15) },
+-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
++                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                     shape = RoundedCornerShape(12.dp)
+                                 ) {
+@@ -361,7 +376,7 @@ fun ActiveWorkoutScreen(
+ 
+                                 Button(
+                                     onClick = { viewModel.adjustRestTimer(15) },
+-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
++                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                     shape = RoundedCornerShape(12.dp)
+                                 ) {
+@@ -370,7 +385,7 @@ fun ActiveWorkoutScreen(
+ 
+                                 Button(
+                                     onClick = { viewModel.skipRestTimer() },
+-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
++                                    colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                     shape = RoundedCornerShape(12.dp)
+                                 ) {
+@@ -436,15 +451,15 @@ fun ActiveWorkoutScreen(
+                                 modifier = Modifier
+                                     .size(72.dp)
+                                     .clip(CircleShape)
+-                                    .background(Color(0xFF0A84FF).copy(alpha = 0.12f))
+-                                    .border(BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.25f)), CircleShape),
++                                    .background(RowexAccent.copy(alpha = 0.12f))
++                                    .border(BorderStroke(1.dp, RowexAccent.copy(alpha = 0.25f)), CircleShape),
+                                 contentAlignment = Alignment.Center
+                             ) {
+                                 Icon(
+                                     imageVector = Icons.Rounded.Bolt,
+                                     contentDescription = null,
+                                     modifier = Modifier.size(34.dp),
+-                                    tint = Color(0xFF0A84FF)
++                                    tint = RowexAccent
+                                 )
+                             }
+                             Spacer(Modifier.height(16.dp))
+@@ -459,13 +474,13 @@ fun ActiveWorkoutScreen(
+ 
+                             Button(
+                                 onClick = onAddExercise,
+-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                                 shape = RoundedCornerShape(16.dp),
+                                 modifier = Modifier.fillMaxWidth().height(52.dp)
+                             ) {
+-                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
++                                Icon(Icons.Default.Add, contentDescription = null, tint = RowexOnAccent)
+                                 Spacer(Modifier.width(8.dp))
+-                                Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
++                                Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                             }
+                         }
+                     }
+@@ -544,13 +559,13 @@ fun ActiveWorkoutScreen(
+                     item {
+                         Button(
+                             onClick = onAddExercise,
+-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                            colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                             shape = RoundedCornerShape(16.dp),
+                             modifier = Modifier.fillMaxWidth().height(52.dp)
+                         ) {
+-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
++                            Icon(Icons.Default.Add, contentDescription = null, tint = RowexOnAccent)
+                             Spacer(Modifier.width(8.dp))
+-                            Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
++                            Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                         }
+                     }
+                 }
+@@ -645,7 +660,7 @@ fun ActiveWorkoutScreen(
+                     color = Color(0xFF8E8E93)
+                 )
+             },
+-            containerColor = Color(0xFF1C1C1E),
++            containerColor = RowexCardSurface,
+             confirmButton = {
+                 Button(
+                     onClick = {
+@@ -660,7 +675,7 @@ fun ActiveWorkoutScreen(
+             },
+             dismissButton = {
+                 TextButton(onClick = { showEmptyWorkoutDialog = false }) {
+-                    Text("Keep Editing", color = Color(0xFF0A84FF))
++                    Text("Keep Editing", color = Color.White)
+                 }
+             }
+         )
+@@ -711,7 +726,7 @@ private fun WorkoutMetric(label: String, value: String, accent: Boolean = false)
+             value,
+             style = MaterialTheme.typography.titleMedium,
+             fontWeight = FontWeight.Bold,
+-            color = if (accent) Color(0xFF0A84FF) else Color.White
++            color = if (accent) RowexAccent else Color.White
+         )
+     }
+ }
+@@ -771,11 +786,11 @@ private fun ActiveExerciseCard(
+                 shadowElevation = if (isDragging) 16.dp.toPx() else 0f
+             }
+             .clip(RoundedCornerShape(16.dp))
+-            .background(Color(0xFF1C1C1E))
++            .background(RowexCardSurface)
+             .border(
+                 BorderStroke(
+                     width = if (isDragging) 2.dp else 1.dp,
+-                    color = if (isDragging) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
++                    color = if (isDragging) RowexAccent else RowexBorder
+                 ),
+                 shape = RoundedCornerShape(16.dp)
+             )
+@@ -794,7 +809,7 @@ private fun ActiveExerciseCard(
+                     text = exercise.exerciseName,
+                     style = MaterialTheme.typography.titleMedium,
+                     fontWeight = FontWeight.Bold,
+-                    color = Color(0xFF0A84FF),
++                    color = RowexAccent,
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis
+                 )
+@@ -803,7 +818,7 @@ private fun ActiveExerciseCard(
+                     Icon(
+                         imageVector = Icons.Default.NoteAdd,
+                         contentDescription = "Has note",
+-                        tint = Color(0xFF0A84FF),
++                        tint = RowexAccent,
+                         modifier = Modifier.size(16.dp)
+                     )
+                 }
+@@ -813,7 +828,7 @@ private fun ActiveExerciseCard(
+                 Surface(
+                     onClick = onRestClick,
+                     shape = RoundedCornerShape(12.dp),
+-                    color = Color(0xFF2C2C2E)
++                    color = RowexBorder
+                 ) {
+                     Row(
+                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+@@ -890,7 +905,7 @@ private fun ActiveExerciseCard(
+                     Icon(
+                         imageVector = Icons.Rounded.DragIndicator,
+                         contentDescription = "Reorder Exercise",
+-                        tint = if (isDragging) Color(0xFF0A84FF) else Color(0xFF8E8E93),
++                        tint = if (isDragging) RowexAccent else Color(0xFF8E8E93),
+                         modifier = Modifier.size(22.dp)
+                     )
+                 }
+@@ -905,18 +920,18 @@ private fun ActiveExerciseCard(
+                     noteText = it
+                     onNoteChanged(it)
+                 },
+-                placeholder = { Text("Add exercise note...", color = Color(0xFF636366)) },
++                placeholder = { Text("Add exercise note...", color = RowexMuted) },
+                 modifier = Modifier.fillMaxWidth(),
+                 singleLine = true,
+                 colors = OutlinedTextFieldDefaults.colors(
+-                    focusedContainerColor = Color(0xFF2C2C2E),
+-                    unfocusedContainerColor = Color(0xFF2C2C2E),
+-                    focusedBorderColor = Color(0xFF0A84FF),
++                    focusedContainerColor = RowexBorder,
++                    unfocusedContainerColor = RowexBorder,
++                    focusedBorderColor = RowexAccent,
+                     unfocusedBorderColor = Color.Transparent,
+                     focusedTextColor = Color.White,
+                     unfocusedTextColor = Color.White
+                 ),
+-                shape = RoundedCornerShape(10.dp),
++                shape = RoundedCornerShape(12.dp),
+                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+             )
+         }
+@@ -956,7 +971,7 @@ private fun ActiveExerciseCard(
+                 modifier = Modifier.fillMaxWidth().height(44.dp),
+                 shape = RoundedCornerShape(12.dp),
+                 color = Color(0xFF1B1E24),
+-                border = BorderStroke(1.dp, Color(0xFF2C2C2E))
++                border = BorderStroke(1.dp, RowexBorder)
+             ) {
+                 Row(
+                     horizontalArrangement = Arrangement.Center,
+@@ -992,7 +1007,7 @@ private fun CardioActivityRow(exercise: WorkoutExercise) {
+ 
+     Surface(
+         shape = RoundedCornerShape(12.dp),
+-        color = Color(0xFF2C2C2E),
++        color = RowexBorder,
+         modifier = Modifier.fillMaxWidth()
+     ) {
+         Row(
+@@ -1068,7 +1083,7 @@ private fun ActiveSetRow(
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clip(RoundedCornerShape(10.dp))
++            .clip(RoundedCornerShape(12.dp))
+             .background(rowColor)
+             .padding(vertical = 3.dp),
+         verticalAlignment = Alignment.CenterVertically
+@@ -1077,7 +1092,7 @@ private fun ActiveSetRow(
+             SetType.WARMUP -> Color(0xFFD97706)
+             SetType.DROP -> Color(0xFF9333EA)
+             SetType.FAILURE -> Color(0xFFFF3B30)
+-            else -> Color(0xFF2C2C2E)
++            else -> RowexBorder
+         }
+         val setTypeLabel = when (currentSetType) {
+             SetType.WARMUP -> "W"
+@@ -1090,7 +1105,7 @@ private fun ActiveSetRow(
+             modifier = Modifier
+                 .width(42.dp)
+                 .height(48.dp)
+-                .clip(RoundedCornerShape(10.dp))
++                .clip(RoundedCornerShape(12.dp))
+                 .background(setTypeBg)
+                 .clickable {
+                     currentSetType = when (currentSetType) {
+@@ -1163,6 +1178,19 @@ private fun ActiveSetRow(
+             }
+         )
+ 
++        val checkScale = remember { Animatable(1f) }
++        var wasCompleted by remember { mutableStateOf(set.isCompleted) }
++        LaunchedEffect(set.isCompleted) {
++            if (set.isCompleted && !wasCompleted) {
++                checkScale.snapTo(0.6f)
++                checkScale.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
++            }
++            wasCompleted = set.isCompleted
++        }
++        val checkColor by animateColorAsState(
++            targetValue = if (set.isCompleted) CompletedGreenBadge else RowexBorder,
++            label = "checkColor"
++        )
+         IconButton(
+             onClick = { onToggle(weightText.toDoubleOrNull(), repsText.toIntOrNull()) },
+             modifier = Modifier.size(48.dp)
+@@ -1170,8 +1198,12 @@ private fun ActiveSetRow(
+             Box(
+                 modifier = Modifier
+                     .size(38.dp)
+-                    .clip(RoundedCornerShape(10.dp))
+-                    .background(if (set.isCompleted) CompletedGreenBadge else Color(0xFF2C2C2E)),
++                    .clip(RoundedCornerShape(12.dp))
++                    .graphicsLayer {
++                        scaleX = checkScale.value
++                        scaleY = checkScale.value
++                    }
++                    .background(checkColor),
+                 contentAlignment = Alignment.Center
+             ) {
+                 Icon(
+@@ -1196,8 +1228,8 @@ private fun SetValueField(
+         modifier = modifier
+             .padding(horizontal = 3.dp)
+             .height(48.dp),
+-        shape = RoundedCornerShape(10.dp),
+-        color = Color(0xFF2C2C2E)
++        shape = RoundedCornerShape(12.dp),
++        color = RowexBorder
+     ) {
+         Box(
+             modifier = Modifier.fillMaxSize(),
+@@ -1218,7 +1250,7 @@ private fun SetValueField(
+                     imeAction = ImeAction.Next
+                 ),
+                 singleLine = true,
+-                cursorBrush = SolidColor(Color(0xFF0A84FF)),
++                cursorBrush = SolidColor(RowexAccent),
+                 decorationBox = { innerTextField ->
+                     Box(
+                         contentAlignment = Alignment.Center,
+@@ -1228,7 +1260,7 @@ private fun SetValueField(
+                             Text(
+                                 text = hint,
+                                 style = TextStyle(
+-                                    color = Color(0xFF636366),
++                                    color = RowexMuted,
+                                     fontSize = 16.sp,
+                                     fontWeight = FontWeight.Bold,
+                                     textAlign = TextAlign.Center,
+@@ -1270,7 +1302,7 @@ private fun SaveWorkoutScreen(
+     }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+                 navigationIcon = {
+@@ -1279,7 +1311,7 @@ private fun SaveWorkoutScreen(
+                     }
+                 },
+                 title = { Text("Save Workout", textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold) },
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000))
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg)
+             )
+         }
+     ) { padding ->
+@@ -1301,14 +1333,14 @@ private fun SaveWorkoutScreen(
+                         value = title,
+                         onValueChange = { title = it },
+                         label = { Text("Workout Name", color = Color(0xFF8E8E93)) },
+-                        placeholder = { Text("e.g. Chest & Shoulders", color = Color(0xFF636366)) },
++                        placeholder = { Text("e.g. Chest & Shoulders", color = RowexMuted) },
+                         textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
+                         shape = RoundedCornerShape(12.dp),
+                         colors = OutlinedTextFieldDefaults.colors(
+-                            focusedContainerColor = Color(0xFF1C1C1E),
+-                            unfocusedContainerColor = Color(0xFF1C1C1E),
+-                            focusedBorderColor = Color(0xFF0A84FF),
+-                            unfocusedBorderColor = Color(0xFF2C2C2E)
++                            focusedContainerColor = RowexCardSurface,
++                            unfocusedContainerColor = RowexCardSurface,
++                            focusedBorderColor = RowexAccent,
++                            unfocusedBorderColor = RowexBorder
+                         ),
+                         modifier = Modifier.fillMaxWidth(),
+                         singleLine = true
+@@ -1320,13 +1352,13 @@ private fun SaveWorkoutScreen(
+                         value = notes,
+                         onValueChange = { notes = it },
+                         label = { Text("Session Notes", color = Color(0xFF8E8E93)) },
+-                        placeholder = { Text("How did your workout go?", color = Color(0xFF636366)) },
++                        placeholder = { Text("How did your workout go?", color = RowexMuted) },
+                         shape = RoundedCornerShape(12.dp),
+                         colors = OutlinedTextFieldDefaults.colors(
+-                            focusedContainerColor = Color(0xFF1C1C1E),
+-                            unfocusedContainerColor = Color(0xFF1C1C1E),
+-                            focusedBorderColor = Color(0xFF0A84FF),
+-                            unfocusedBorderColor = Color(0xFF2C2C2E),
++                            focusedContainerColor = RowexCardSurface,
++                            unfocusedContainerColor = RowexCardSurface,
++                            focusedBorderColor = RowexAccent,
++                            unfocusedBorderColor = RowexBorder,
+                             focusedTextColor = Color.White,
+                             unfocusedTextColor = Color.White
+                         ),
+@@ -1347,11 +1379,11 @@ private fun SaveWorkoutScreen(
+                     }
+                 }
+ 
+-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
++                item { HorizontalDivider(color = RowexBorder) }
+                 item { SaveDetailRow(Icons.Default.CalendarToday, "Started Date", dateLabel) }
+-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
++                item { HorizontalDivider(color = RowexBorder) }
+                 item { SaveDetailRow(Icons.Default.FitnessCenter, "Exercises Completed", "${session.exercises.size}") }
+-                item { HorizontalDivider(color = Color(0xFF2C2C2E)) }
++                item { HorizontalDivider(color = RowexBorder) }
+ 
+                 if (session.exercises.isNotEmpty()) {
+                     item {
+@@ -1363,7 +1395,7 @@ private fun SaveWorkoutScreen(
+                             .maxByOrNull { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+                         Surface(
+                             shape = RoundedCornerShape(12.dp),
+-                            color = Color(0xFF1C1C1E),
++                            color = RowexCardSurface,
+                             modifier = Modifier.fillMaxWidth()
+                         ) {
+                             Row(
+@@ -1374,7 +1406,7 @@ private fun SaveWorkoutScreen(
+                                 Text(ex.exerciseName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                 Text(
+                                     text = if (best != null) "Best: ${formatWeight(best.weightKg!!)} kg × ${best.reps}" else "$done sets",
+-                                    color = Color(0xFF0A84FF),
++                                    color = RowexAccent,
+                                     fontSize = 14.sp,
+                                     fontWeight = FontWeight.Medium
+                                 )
+@@ -1386,15 +1418,15 @@ private fun SaveWorkoutScreen(
+ 
+             Button(
+                 onClick = { onSave(title, notes) },
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+-                shape = RoundedCornerShape(18.dp),
++                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                shape = RoundedCornerShape(20.dp),
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .padding(horizontal = 24.dp, vertical = 16.dp)
+                     .height(54.dp),
+                 enabled = title.isNotBlank()
+             ) {
+-                Text("Save Workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
++                Text("Save Workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+             }
+         }
+     }
+@@ -1419,7 +1451,7 @@ private fun SaveDetailRow(
+         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        Icon(icon, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(20.dp))
++        Icon(icon, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(20.dp))
+         Spacer(Modifier.width(12.dp))
+         Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White)
+         Spacer(Modifier.weight(1f))
+@@ -1438,15 +1470,15 @@ private fun WorkoutCompleteScreen(
+     val duration = formatElapsedTimer(session.startTimeEpochMs, session.endTimeEpochMs ?: nowMs)
+     Box(modifier = Modifier.fillMaxSize()) {
+         Scaffold(
+-            containerColor = Color(0xFF000000),
++            containerColor = RowexBg,
+             bottomBar = {
+                 Button(
+                     onClick = onDone,
+-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+-                    shape = RoundedCornerShape(18.dp),
++                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                    shape = RoundedCornerShape(20.dp),
+                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp)
+                 ) {
+-                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
++                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                 }
+             }
+         ) { padding ->
+@@ -1466,15 +1498,15 @@ private fun WorkoutCompleteScreen(
+                 Surface(
+                     modifier = Modifier.fillMaxWidth().weight(1f),
+                     shape = MaterialTheme.shapes.extraLarge,
+-                    color = Color(0xFF1C1C1E),
+-                    border = BorderStroke(1.dp, Color(0xFF2C2C2E))
++                    color = RowexCardSurface,
++                    border = BorderStroke(1.dp, RowexBorder)
+                 ) {
+                     Column(
+                         modifier = Modifier.fillMaxSize().padding(vertical = 36.dp),
+                         horizontalAlignment = Alignment.CenterHorizontally,
+                         verticalArrangement = Arrangement.Center
+                     ) {
+-                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
++                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center,  maxLines = 1, overflow = TextOverflow.Ellipsis)
+                         Spacer(Modifier.height(30.dp))
+                         SummaryMetric(duration, "Duration")
+                         SummaryMetric("${formatWeight(volumeKg)} kg", "Volume")
+@@ -1591,7 +1623,7 @@ private fun CelebratoryConfettiOverlay(
+ 
+     val particles = remember(density) {
+         val palette = listOf(
+-            Color(0xFF0A84FF), // Primary Blue
++            RowexAccent, // Primary Blue
+             Color(0xFF38BDF8), // Cyan / Light Blue
+             Color(0xFFFFD60A), // Gold / Yellow
+             Color(0xFF22C55E), // Vibrant Green
+@@ -1728,7 +1760,7 @@ private fun RestTimerSheet(
+ ) {
+     ModalBottomSheet(
+         onDismissRequest = onDone,
+-        containerColor = Color(0xFF1C1C1E)
++        containerColor = RowexCardSurface
+     ) {
+         Column(
+             modifier = Modifier.fillMaxWidth().padding(24.dp),
+@@ -1748,9 +1780,9 @@ private fun RestTimerSheet(
+                 color = Color.White
+             )
+             Spacer(Modifier.height(20.dp))
+-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                 listOf(30, 60, 90, 120, 180).forEach { secs ->
+-                    FilterChip(
++                    LimeFilterChip(
+                         selected = selectedDuration == secs,
+                         onClick = { onDurationSelected(secs) },
+                         label = { Text("${secs}s") }
+@@ -1766,13 +1798,13 @@ private fun RestTimerSheet(
+                         onStart()
+                     }
+                 },
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                 shape = RoundedCornerShape(16.dp),
+                 modifier = Modifier.fillMaxWidth().height(52.dp)
+             ) {
+                 Text(
+                     text = if (isRunning) "Pause Rest Timer" else "Start Rest Timer (${selectedDuration}s)",
+-                    color = Color.White,
++                    color = RowexOnAccent,
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 16.sp
+                 )
+@@ -1799,7 +1831,7 @@ private fun ClockSheet(
+ ) {
+     ModalBottomSheet(
+         onDismissRequest = onDismiss,
+-        containerColor = Color(0xFF1C1C1E)
++        containerColor = RowexCardSurface
+     ) {
+         var isStopwatchMode by remember { mutableStateOf(true) }
+ 
+@@ -1815,7 +1847,7 @@ private fun ClockSheet(
+             horizontalAlignment = Alignment.CenterHorizontally
+         ) {
+             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                FilterChip(
++                LimeFilterChip(
+                     selected = isStopwatchMode,
+                     onClick = {
+                         if (!isTimerActive) {
+@@ -1825,7 +1857,7 @@ private fun ClockSheet(
+                     enabled = !isTimerActive,
+                     label = { Text(if (isTimerActive) "Stopwatch (Locked)" else "Stopwatch") }
+                 )
+-                FilterChip(
++                LimeFilterChip(
+                     selected = !isStopwatchMode,
+                     onClick = {
+                         if (!isStopwatchActive) {
+@@ -1852,10 +1884,10 @@ private fun ClockSheet(
+                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                     Button(
+                         onClick = onToggleStopwatch,
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                         modifier = Modifier.weight(1f).height(50.dp)
+                     ) {
+-                        Text(if (swRunning) "Pause" else "Start", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text(if (swRunning) "Pause" else "Start", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+ 
+                     OutlinedButton(
+@@ -1877,7 +1909,7 @@ private fun ClockSheet(
+ 
+                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                     listOf(30, 60, 180, 300, 600).forEach { secs ->
+-                        FilterChip(
++                        LimeFilterChip(
+                             selected = timerTargetSecs == secs,
+                             onClick = {
+                                 if (!timerRunning) {
+@@ -1894,10 +1926,10 @@ private fun ClockSheet(
+                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                     Button(
+                         onClick = onToggleTimer,
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                         modifier = Modifier.weight(1f).height(50.dp)
+                     ) {
+-                        Text(if (timerRunning) "Pause" else "Start", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text(if (timerRunning) "Pause" else "Start", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+ 
+                     OutlinedButton(
+diff --git a/app/src/main/java/com/example/rowex/ui/active/PlateCalculatorSheet.kt b/app/src/main/java/com/example/rowex/ui/active/PlateCalculatorSheet.kt
+index 4353ac0..2c00019 100644
+--- a/app/src/main/java/com/example/rowex/ui/active/PlateCalculatorSheet.kt
++++ b/app/src/main/java/com/example/rowex/ui/active/PlateCalculatorSheet.kt
+@@ -1,5 +1,11 @@
+ package com.example.rowex.ui.active
+ 
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -70,7 +76,7 @@ fun PlateCalculatorSheet(
+ 
+     ModalBottomSheet(
+         onDismissRequest = onDismiss,
+-        containerColor = Color(0xFF1C1C1E)
++        containerColor = RowexCardSurface
+     ) {
+         Column(
+             modifier = Modifier
+@@ -92,7 +98,7 @@ fun PlateCalculatorSheet(
+                     .fillMaxWidth()
+                     .height(56.dp),
+                 shape = RoundedCornerShape(12.dp),
+-                color = Color(0xFF2C2C2E)
++                color = RowexBorder
+             ) {
+                 Box(
+                     modifier = Modifier.fillMaxSize(),
+@@ -110,7 +116,7 @@ fun PlateCalculatorSheet(
+                         ),
+                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                         singleLine = true,
+-                        cursorBrush = SolidColor(Color(0xFF0A84FF)),
++                        cursorBrush = SolidColor(RowexAccent),
+                         decorationBox = { innerTextField ->
+                             Box(
+                                 contentAlignment = Alignment.Center,
+@@ -120,7 +126,7 @@ fun PlateCalculatorSheet(
+                                     Text(
+                                         text = "Target Weight (KG)",
+                                         style = TextStyle(
+-                                            color = Color(0xFF636366),
++                                            color = RowexMuted,
+                                             fontSize = 20.sp,
+                                             fontWeight = FontWeight.Bold,
+                                             textAlign = TextAlign.Center,
+@@ -141,7 +147,7 @@ fun PlateCalculatorSheet(
+             Spacer(Modifier.height(8.dp))
+             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                 listOf(20.0 to "20 kg (Olympic)", 15.0 to "15 kg (Women)", 10.0 to "10 kg (EZ-Bar)").forEach { (w, label) ->
+-                    FilterChip(
++                    LimeFilterChip(
+                         selected = barWeightKg == w,
+                         onClick = { barWeightKg = w },
+                         label = { Text(label) }
+@@ -153,7 +159,7 @@ fun PlateCalculatorSheet(
+ 
+             Surface(
+                 shape = RoundedCornerShape(16.dp),
+-                color = Color(0xFF2C2C2E),
++                color = RowexBorder,
+                 modifier = Modifier.fillMaxWidth()
+             ) {
+                 Column(
+@@ -171,7 +177,7 @@ fun PlateCalculatorSheet(
+                         text = "${String.format(Locale.US, "%.1f", weightPerSide)} kg",
+                         fontSize = 28.sp,
+                         fontWeight = FontWeight.Bold,
+-                        color = Color(0xFF0A84FF)
++                        color = RowexAccent
+                     )
+ 
+                     Spacer(Modifier.height(16.dp))
+@@ -180,7 +186,7 @@ fun PlateCalculatorSheet(
+                         Text("Just the bar!", color = Color.White, fontSize = 15.sp)
+                     } else {
+                         Row(
+-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
++                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                             verticalAlignment = Alignment.CenterVertically
+                         ) {
+                             platesPerSide.forEach { p ->
+@@ -216,11 +222,11 @@ fun PlateCalculatorSheet(
+ 
+             Button(
+                 onClick = onDismiss,
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                 shape = RoundedCornerShape(16.dp),
+                 modifier = Modifier.fillMaxWidth().height(50.dp)
+             ) {
+-                Text("Got It", color = Color.White, fontWeight = FontWeight.Bold)
++                Text("Got It", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/example/rowex/ui/components/RowexCharts.kt b/app/src/main/java/com/example/rowex/ui/components/RowexCharts.kt
+index 88a5c29..fda5019 100644
+--- a/app/src/main/java/com/example/rowex/ui/components/RowexCharts.kt
++++ b/app/src/main/java/com/example/rowex/ui/components/RowexCharts.kt
+@@ -1,5 +1,9 @@
+ package com.example.rowex.ui.components
+ 
++import kotlinx.coroutines.delay
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.Animatable
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.core.FastOutSlowInEasing
+ import androidx.compose.animation.core.animateFloatAsState
+@@ -64,14 +68,6 @@ fun ExerciseStrengthChart(
+         (topExercises.maxOf { maxOf(it.maxEstimated1Rm, it.maxWeightKg) } * 1.1).coerceAtLeast(10.0)
+     }
+ 
+-    var played by remember { mutableStateOf(false) }
+-    LaunchedEffect(topExercises) { played = true }
+-    val animProgress by animateFloatAsState(
+-        targetValue = if (played) 1f else 0f,
+-        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+-        label = "strengthBarAnim"
+-    )
+-
+     val colors = RowexThemeTokens.colors
+     val trackColor = MaterialTheme.colorScheme.surfaceVariant
+     val primaryColor = colors.chartStrength
+@@ -109,11 +105,16 @@ fun ExerciseStrengthChart(
+ 
+         Spacer(modifier = Modifier.height(14.dp))
+ 
+-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+             topExercises.forEachIndexed { index, item ->
+                 val isSelected = index == safeSelected
+-                val weightRatio = (item.maxWeightKg / maxScale).toFloat().coerceIn(0f, 1f) * animProgress
+-                val e1rmRatio = (item.maxEstimated1Rm / maxScale).toFloat().coerceIn(0f, 1f) * animProgress
++                val entrance = remember { Animatable(0f) }
++                LaunchedEffect(Unit) {
++                    delay(index * 60L)
++                    entrance.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
++                }
++                val weightRatio = (item.maxWeightKg / maxScale).toFloat().coerceIn(0f, 1f) * entrance.value.coerceIn(0f, 1f)
++                val e1rmRatio = (item.maxEstimated1Rm / maxScale).toFloat().coerceIn(0f, 1f) * entrance.value.coerceIn(0f, 1f)
+ 
+                 Column(
+                     modifier = Modifier
+@@ -190,7 +191,7 @@ fun ExerciseStrengthChart(
+ private fun LegendItem(color: Color, label: String) {
+     Row(
+         verticalAlignment = Alignment.CenterVertically,
+-        horizontalArrangement = Arrangement.spacedBy(6.dp)
++        horizontalArrangement = Arrangement.spacedBy(8.dp)
+     ) {
+         Box(
+             modifier = Modifier
+diff --git a/app/src/main/java/com/example/rowex/ui/components/RowexComponents.kt b/app/src/main/java/com/example/rowex/ui/components/RowexComponents.kt
+index 9c87ebb..ecc0e32 100644
+--- a/app/src/main/java/com/example/rowex/ui/components/RowexComponents.kt
++++ b/app/src/main/java/com/example/rowex/ui/components/RowexComponents.kt
+@@ -1,5 +1,13 @@
+ package com.example.rowex.ui.components
+ 
++import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.semantics.Role
++import androidx.compose.foundation.clickable
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.core.Spring
+ import androidx.compose.animation.core.animateFloatAsState
+@@ -38,62 +46,37 @@ import kotlin.math.roundToInt
+ fun RowexCard(
+     modifier: Modifier = Modifier,
+     onClick: (() -> Unit)? = null,
+-    containerColor: Color = Color(0xFF1C1C1E),
+-    borderColor: Color = Color(0xFF2C2C2E),
+-    shape: Shape = RoundedCornerShape(16.dp),
++    containerColor: Color = RowexCardSurface,
++    borderColor: Color = RowexBorder,
++    shape: Shape = RoundedCornerShape(24.dp),
+     contentPadding: PaddingValues = PaddingValues(RowexThemeTokens.spacing.lg),
+     content: @Composable ColumnScope.() -> Unit
+ ) {
+-    val view = LocalView.current
++    val haptics = LocalHapticFeedback.current
+     val interactionSource = remember { MutableInteractionSource() }
+-    val isPressed by interactionSource.collectIsPressedAsState()
+-    val scale by animateFloatAsState(
+-        targetValue = if (onClick != null && isPressed) 0.985f else 1f,
+-        animationSpec = spring(
+-            dampingRatio = Spring.DampingRatioMediumBouncy,
+-            stiffness = Spring.StiffnessMedium
+-        ),
+-        label = "cardScale"
+-    )
+-
+-    if (onClick != null) {
+-        Surface(
+-            onClick = {
+-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
++    val clickModifier = if (onClick != null) {
++        Modifier
++            .pressScale(interactionSource)
++            .clip(shape)
++            .clickable(interactionSource, indication = null, role = Role.Button) {
++                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                 onClick()
+-            },
+-            modifier = modifier
+-                .fillMaxWidth()
+-                .graphicsLayer {
+-                    scaleX = scale
+-                    scaleY = scale
+-                },
+-            shape = shape,
+-            color = containerColor,
+-            tonalElevation = 0.dp,
+-            shadowElevation = 0.dp,
+-            border = BorderStroke(1.dp, borderColor),
+-            interactionSource = interactionSource
+-        ) {
+-            Column(
+-                modifier = Modifier.padding(contentPadding),
+-                content = content
+-            )
+-        }
++            }
+     } else {
+-        Surface(
+-            modifier = modifier.fillMaxWidth(),
+-            shape = shape,
+-            color = containerColor,
+-            tonalElevation = 0.dp,
+-            shadowElevation = 0.dp,
+-            border = BorderStroke(1.dp, borderColor)
+-        ) {
+-            Column(
+-                modifier = Modifier.padding(contentPadding),
+-                content = content
+-            )
+-        }
++        Modifier
++    }
++    Surface(
++        modifier = modifier.fillMaxWidth().then(clickModifier),
++        shape = shape,
++        color = containerColor,
++        tonalElevation = 0.dp,
++        shadowElevation = 0.dp,
++        border = BorderStroke(1.dp, borderColor)
++    ) {
++        Column(
++            modifier = Modifier.padding(contentPadding),
++            content = content
++        )
+     }
+ }
+ 
+@@ -135,7 +118,7 @@ fun RowexSectionHeader(
+                 Text(
+                     text = actionLabel,
+                     style = MaterialTheme.typography.labelLarge,
+-                    color = Color(0xFF0A84FF),
++                    color = RowexAccent,
+                     fontWeight = FontWeight.Bold
+                 )
+             }
+@@ -204,7 +187,7 @@ fun RowexMetricTile(
+ fun RowexBadge(
+     text: String,
+     modifier: Modifier = Modifier,
+-    containerColor: Color = Color(0xFF2C2C2E),
++    containerColor: Color = RowexBorder,
+     contentColor: Color = Color.White
+ ) {
+     Surface(
+@@ -237,20 +220,20 @@ fun RowexConfirmDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(text = title, color = Color.White, fontWeight = FontWeight.Bold) },
+         text = { Text(text = message, color = Color(0xFF8E8E93)) },
+-        containerColor = Color(0xFF1C1C1E),
++        containerColor = RowexCardSurface,
+         confirmButton = {
+             Button(
+                 onClick = onConfirm,
+                 colors = ButtonDefaults.buttonColors(
+-                    containerColor = if (isDestructive) Color(0xFFFF3B30) else Color(0xFF0A84FF)
++                    containerColor = if (isDestructive) Color(0xFFFF3B30) else RowexAccent
+                 )
+             ) {
+-                Text(text = confirmLabel, color = Color.White, fontWeight = FontWeight.Bold)
++                Text(text = confirmLabel, color = RowexOnAccent, fontWeight = FontWeight.Bold)
+             }
+         },
+         dismissButton = {
+             TextButton(onClick = onDismiss) {
+-                Text(text = "Cancel", color = Color(0xFF0A84FF))
++                Text(text = "Cancel", color = Color.White)
+             }
+         }
+     )
+@@ -260,7 +243,7 @@ fun RowexConfirmDialog(
+ fun RowexEmptyStateBadge(
+     icon: ImageVector,
+     modifier: Modifier = Modifier,
+-    accentColor: Color = Color(0xFF0A84FF),
++    accentColor: Color = RowexAccent,
+     badgeSize: Dp = 64.dp,
+     iconSize: Dp = 30.dp
+ ) {
+@@ -290,8 +273,9 @@ fun RowexEmptyState(
+     actionLabel: String? = null,
+     onActionClick: (() -> Unit)? = null
+ ) {
++    RowexCard(modifier = modifier.padding(RowexThemeTokens.spacing.lg)) {
+     Column(
+-        modifier = modifier
++        modifier = Modifier
+             .fillMaxWidth()
+             .padding(RowexThemeTokens.spacing.xl),
+         horizontalAlignment = Alignment.CenterHorizontally,
+@@ -299,7 +283,7 @@ fun RowexEmptyState(
+     ) {
+         RowexEmptyStateBadge(
+             icon = icon,
+-            accentColor = Color(0xFF0A84FF),
++            accentColor = RowexAccent,
+             badgeSize = 64.dp,
+             iconSize = 30.dp
+         )
+@@ -322,12 +306,13 @@ fun RowexEmptyState(
+             Spacer(modifier = Modifier.height(RowexThemeTokens.spacing.lg))
+             Button(
+                 onClick = onActionClick,
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
++                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent)
+             ) {
+-                Text(text = actionLabel, color = Color.White, fontWeight = FontWeight.Bold)
++                Text(text = actionLabel, color = RowexOnAccent, fontWeight = FontWeight.Bold)
+             }
+         }
+     }
++    }
+ }
+ 
+ @Composable
+@@ -345,7 +330,7 @@ fun RowexLoadingState(
+         ) {
+             CircularProgressIndicator(
+                 modifier = Modifier.size(36.dp),
+-                color = Color(0xFF0A84FF),
++                color = RowexAccent,
+                 strokeWidth = 3.dp
+             )
+             Spacer(modifier = Modifier.height(RowexThemeTokens.spacing.md))
+diff --git a/app/src/main/java/com/example/rowex/ui/components/RowexPolish.kt b/app/src/main/java/com/example/rowex/ui/components/RowexPolish.kt
+new file mode 100644
+index 0000000..f7ffdf9
+--- /dev/null
++++ b/app/src/main/java/com/example/rowex/ui/components/RowexPolish.kt
+@@ -0,0 +1,293 @@
++package com.example.rowex.ui.components
++
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.*
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.LocalContentColor
++import androidx.compose.material3.Text
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.composed
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.RoundRect
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.drawscope.clipPath
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexMuted
++import com.example.rowex.ui.theme.RowexOnAccent
++import kotlinx.coroutines.delay
++
++/** Scales to 0.96 while pressed, with a bouncy spring. */
++fun Modifier.pressScale(source: MutableInteractionSource): Modifier = composed {
++    val pressed by source.collectIsPressedAsState()
++    val scale by animateFloatAsState(
++        targetValue = if (pressed) 0.96f else 1f,
++        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
++        label = "pressScale"
++    )
++    graphicsLayer { scaleX = scale; scaleY = scale }
++}
++
++/** Primary call to action with a slow breathing halo. */
++@Composable
++fun GlowingStartButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
++    val haptics = LocalHapticFeedback.current
++    val source = remember { MutableInteractionSource() }
++    val glow by rememberInfiniteTransition(label = "halo").animateFloat(
++        initialValue = 0.06f,
++        targetValue = 0.18f,
++        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
++        label = "haloAlpha"
++    )
++    Box(
++        modifier = modifier
++            .fillMaxWidth()
++            .pressScale(source)
++            .drawBehind {
++                for (i in 3 downTo 1) {
++                    val grow = 3.dp.toPx() * i
++                    drawRoundRect(
++                        color = RowexAccent.copy(alpha = glow / i),
++                        topLeft = Offset(-grow, -grow),
++                        size = Size(size.width + grow * 2, size.height + grow * 2),
++                        cornerRadius = CornerRadius(size.height / 2 + grow)
++                    )
++                }
++            }
++            .height(56.dp)
++            .clip(CircleShape)
++            .background(RowexAccent)
++            .clickable(source, indication = null, role = Role.Button) {
++                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
++                onClick()
++            },
++        contentAlignment = Alignment.Center
++    ) {
++        Text(text, color = RowexOnAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
++    }
++}
++
++/** Segmented control whose lime pill slides between options. */
++@Composable
++fun LimeSegmentedSwitch(
++    options: List<String>,
++    selectedIndex: Int,
++    onSelected: (Int) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    val haptics = LocalHapticFeedback.current
++    BoxWithConstraints(
++        modifier = modifier
++            .fillMaxWidth()
++            .height(56.dp)
++            .clip(RoundedCornerShape(16.dp))
++            .background(RowexCardSurface)
++            .border(1.dp, RowexBorder, RoundedCornerShape(16.dp))
++            .padding(4.dp)
++    ) {
++        val segment = maxWidth / options.size.coerceAtLeast(1)
++        val offset by animateDpAsState(
++            targetValue = segment * selectedIndex.coerceAtLeast(0),
++            animationSpec = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow),
++            label = "pillOffset"
++        )
++        if (selectedIndex >= 0) {
++            Box(
++                Modifier
++                    .offset(x = offset)
++                    .width(segment)
++                    .fillMaxHeight()
++                    .clip(RoundedCornerShape(12.dp))
++                    .background(RowexAccent)
++            )
++        }
++        Row(Modifier.fillMaxSize()) {
++            options.forEachIndexed { index, label ->
++                val color by animateColorAsState(
++                    if (index == selectedIndex) RowexOnAccent else RowexMuted,
++                    label = "segmentText"
++                )
++                Box(
++                    modifier = Modifier
++                        .weight(1f)
++                        .fillMaxHeight()
++                        .selectable(
++                            selected = index == selectedIndex,
++                            interactionSource = remember { MutableInteractionSource() },
++                            indication = null,
++                            role = Role.Tab
++                        ) {
++                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                            onSelected(index)
++                        },
++                    contentAlignment = Alignment.Center
++                ) {
++                    Text(label, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
++                }
++            }
++        }
++    }
++}
++
++/** Drop-in replacement for Material FilterChip with spring colour and press motion. */
++@Composable
++fun LimeFilterChip(
++    selected: Boolean,
++    onClick: () -> Unit,
++    label: @Composable () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    leadingIcon: (@Composable () -> Unit)? = null
++) {
++    val haptics = LocalHapticFeedback.current
++    val source = remember { MutableInteractionSource() }
++    val colorSpec = spring<androidx.compose.ui.graphics.Color>(stiffness = Spring.StiffnessMedium)
++    val background by animateColorAsState(if (selected) RowexAccent else RowexCardSurface, colorSpec, label = "chipBg")
++    val outline by animateColorAsState(if (selected) RowexAccent else RowexBorder, colorSpec, label = "chipBorder")
++    val content by animateColorAsState(if (selected) RowexOnAccent else RowexMuted, colorSpec, label = "chipText")
++
++    Box(
++        modifier = modifier
++            .heightIn(min = 48.dp)
++            .pressScale(source)
++            .selectable(
++                selected = selected,
++                interactionSource = source,
++                indication = null,
++                enabled = enabled,
++                role = Role.Checkbox
++            ) {
++                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                onClick()
++            },
++        contentAlignment = Alignment.Center
++    ) {
++        Row(
++            modifier = Modifier
++                .heightIn(min = 36.dp)
++                .clip(CircleShape)
++                .background(background)
++                .border(1.dp, outline, CircleShape)
++                .padding(horizontal = 16.dp, vertical = 8.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            CompositionLocalProvider(
++                LocalContentColor provides if (enabled) content else content.copy(alpha = 0.4f)
++            ) {
++                leadingIcon?.invoke()
++                label()
++            }
++        }
++    }
++}
++
++/** Bar chart with hatched bars, staggered entrance and a tooltip on the selected bar. */
++@Composable
++fun StripedActivityChart(
++    values: List<Float>,
++    labels: List<String>,
++    selectedIndex: Int,
++    onSelected: (Int) -> Unit,
++    modifier: Modifier = Modifier,
++    valueText: (Float) -> String = { it.toInt().toString() }
++) {
++    val haptics = LocalHapticFeedback.current
++    val max = values.maxOrNull()?.takeIf { it > 0f } ?: 1f
++    Row(modifier.fillMaxWidth().height(200.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        values.forEachIndexed { index, value ->
++            val height = remember { Animatable(0f) }
++            LaunchedEffect(value, max) {
++                delay(index * 40L)
++                height.animateTo(value / max, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
++            }
++            val selected = index == selectedIndex
++            Column(
++                modifier = Modifier
++                    .weight(1f)
++                    .fillMaxHeight()
++                    .selectable(
++                        selected = selected,
++                        interactionSource = remember { MutableInteractionSource() },
++                        indication = null
++                    ) {
++                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                        onSelected(index)
++                    },
++                horizontalAlignment = Alignment.CenterHorizontally
++            ) {
++                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
++                    androidx.compose.animation.AnimatedVisibility(visible = selected) {
++                        Text(
++                            valueText(value),
++                            color = RowexOnAccent,
++                            fontSize = 11.sp,
++                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
++                            modifier = Modifier
++                                .clip(CircleShape)
++                                .background(RowexAccent)
++                                .padding(horizontal = 8.dp, vertical = 4.dp),
++                            maxLines = 1
++                        )
++                    }
++                }
++                Canvas(Modifier.weight(1f).fillMaxWidth()) {
++                    val barHeight = size.height * height.value.coerceIn(0f, 1f)
++                    if (barHeight <= 0f) return@Canvas
++                    val top = size.height - barHeight
++                    val radius = CornerRadius(size.width / 2)
++                    val bar = Path().apply {
++                        addRoundRect(RoundRect(0f, top, size.width, size.height, radius))
++                    }
++                    clipPath(bar) {
++                        if (selected) {
++                            drawRect(RowexAccent)
++                        } else {
++                            var x = -size.height
++                            while (x < size.width) {
++                                drawLine(
++                                    RowexBorder,
++                                    Offset(x, size.height),
++                                    Offset(x + size.height, 0f),
++                                    strokeWidth = 4.dp.toPx()
++                                )
++                                x += 12.dp.toPx()
++                            }
++                        }
++                    }
++                }
++                Text(
++                    labels.getOrElse(index) { "" },
++                    color = RowexMuted,
++                    fontSize = 11.sp,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis
++                )
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/rowex/ui/exercises/CreateCustomExerciseSheet.kt b/app/src/main/java/com/example/rowex/ui/exercises/CreateCustomExerciseSheet.kt
+index 650b61e..eb50f2d 100644
+--- a/app/src/main/java/com/example/rowex/ui/exercises/CreateCustomExerciseSheet.kt
++++ b/app/src/main/java/com/example/rowex/ui/exercises/CreateCustomExerciseSheet.kt
+@@ -1,5 +1,11 @@
+ package com.example.rowex.ui.exercises
+ 
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+@@ -72,7 +78,7 @@ fun CreateCustomExerciseSheet(
+ 
+     ModalBottomSheet(
+         onDismissRequest = onDismiss,
+-        containerColor = Color(0xFF1C1C1E)
++        containerColor = RowexCardSurface
+     ) {
+         Column(
+             modifier = Modifier
+@@ -91,12 +97,12 @@ fun CreateCustomExerciseSheet(
+                 value = name,
+                 onValueChange = { name = it },
+                 label = { Text("Exercise Name *", color = Color(0xFF8E8E93)) },
+-                placeholder = { Text("e.g. Incline Cable Fly", color = Color(0xFF636366)) },
++                placeholder = { Text("e.g. Incline Cable Fly", color = RowexMuted) },
+                 singleLine = true,
+                 colors = OutlinedTextFieldDefaults.colors(
+-                    focusedContainerColor = Color(0xFF2C2C2E),
+-                    unfocusedContainerColor = Color(0xFF2C2C2E),
+-                    focusedBorderColor = Color(0xFF0A84FF),
++                    focusedContainerColor = RowexBorder,
++                    unfocusedContainerColor = RowexBorder,
++                    focusedBorderColor = RowexAccent,
+                     unfocusedBorderColor = Color.Transparent,
+                     focusedTextColor = Color.White,
+                     unfocusedTextColor = Color.White
+@@ -110,7 +116,7 @@ fun CreateCustomExerciseSheet(
+                 Spacer(Modifier.height(6.dp))
+                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                     items(categories) { cat ->
+-                        FilterChip(
++                        LimeFilterChip(
+                             selected = selectedCategory == cat,
+                             onClick = { selectedCategory = cat },
+                             label = { Text(cat) }
+@@ -124,7 +130,7 @@ fun CreateCustomExerciseSheet(
+                 Spacer(Modifier.height(6.dp))
+                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                     items(equipmentList) { eq ->
+-                        FilterChip(
++                        LimeFilterChip(
+                             selected = selectedEquipment == eq,
+                             onClick = { selectedEquipment = eq },
+                             label = { Text(eq) }
+@@ -138,7 +144,7 @@ fun CreateCustomExerciseSheet(
+                 Spacer(Modifier.height(6.dp))
+                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                     items(trackingTypes) { (type, label) ->
+-                        FilterChip(
++                        LimeFilterChip(
+                             selected = selectedTrackingType == type,
+                             onClick = { selectedTrackingType = type },
+                             label = { Text(label) }
+@@ -157,11 +163,11 @@ fun CreateCustomExerciseSheet(
+                     }
+                 },
+                 enabled = name.trim().isNotBlank(),
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                 shape = RoundedCornerShape(16.dp),
+                 modifier = Modifier.fillMaxWidth().height(50.dp)
+             ) {
+-                Text("Create Exercise", color = Color.White, fontWeight = FontWeight.Bold)
++                Text("Create Exercise", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/example/rowex/ui/exercises/ExerciseDetailSheet.kt b/app/src/main/java/com/example/rowex/ui/exercises/ExerciseDetailSheet.kt
+index 806793b..bc8d015 100644
+--- a/app/src/main/java/com/example/rowex/ui/exercises/ExerciseDetailSheet.kt
++++ b/app/src/main/java/com/example/rowex/ui/exercises/ExerciseDetailSheet.kt
+@@ -1,5 +1,9 @@
+ package com.example.rowex.ui.exercises
+ 
++import androidx.compose.ui.text.style.TextOverflow
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+@@ -49,7 +53,7 @@ fun ExerciseDetailSheet(
+ 
+     ModalBottomSheet(
+         onDismissRequest = onDismiss,
+-        containerColor = Color(0xFF1C1C1E)
++        containerColor = RowexCardSurface
+     ) {
+         Column(
+             modifier = Modifier
+@@ -69,7 +73,7 @@ fun ExerciseDetailSheet(
+                     fontWeight = FontWeight.Bold,
+                     color = Color.White,
+                     modifier = Modifier.weight(1f)
+-                )
++                , maxLines = 1, overflow = TextOverflow.Ellipsis)
+                 IconButton(onClick = onToggleFavorite) {
+                     Icon(
+                         imageVector = if (exercise.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+@@ -81,7 +85,7 @@ fun ExerciseDetailSheet(
+ 
+             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                 listOf("About", "History", "Charts & PRs").forEachIndexed { index, title ->
+-                    FilterChip(
++                    LimeFilterChip(
+                         selected = selectedTab == index,
+                         onClick = { selectedTab = index },
+                         label = { Text(title) }
+@@ -89,7 +93,7 @@ fun ExerciseDetailSheet(
+                 }
+             }
+ 
+-            HorizontalDivider(color = Color(0xFF2C2C2E))
++            HorizontalDivider(color = RowexBorder)
+ 
+             when (selectedTab) {
+                 0 -> {
+@@ -98,17 +102,17 @@ fun ExerciseDetailSheet(
+                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                             RowexBadge(
+                                 text = exercise.primaryMuscleGroup.displayName,
+-                                containerColor = Color(0xFF2C2C2E),
++                                containerColor = RowexBorder,
+                                 contentColor = Color.White
+                             )
+                             RowexBadge(
+                                 text = exercise.equipment.displayName,
+-                                containerColor = Color(0xFF2C2C2E),
++                                containerColor = RowexBorder,
+                                 contentColor = Color(0xFF8E8E93)
+                             )
+                             RowexBadge(
+                                 text = exercise.mechanics.displayName,
+-                                containerColor = Color(0xFF2C2C2E),
++                                containerColor = RowexBorder,
+                                 contentColor = Color(0xFF8E8E93)
+                             )
+                         }
+@@ -131,17 +135,17 @@ fun ExerciseDetailSheet(
+                 }
+                 1 -> {
+                     // History Tab
+-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                         Text("Session History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                         Text("Logged sessions for this exercise will appear here.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8E8E93))
+                     }
+                 }
+                 else -> {
+                     // Charts & PRs Tab
+-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                         Surface(
+                             shape = RoundedCornerShape(12.dp),
+-                            color = Color(0xFF2C2C2E),
++                            color = RowexBorder,
+                             modifier = Modifier.fillMaxWidth()
+                         ) {
+                             Row(
+diff --git a/app/src/main/java/com/example/rowex/ui/exercises/ExerciseLibraryScreen.kt b/app/src/main/java/com/example/rowex/ui/exercises/ExerciseLibraryScreen.kt
+index 6b4ed1d..7ab6100 100644
+--- a/app/src/main/java/com/example/rowex/ui/exercises/ExerciseLibraryScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/exercises/ExerciseLibraryScreen.kt
+@@ -1,5 +1,12 @@
+ package com.example.rowex.ui.exercises
+ 
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBg
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.core.Spring
+ import androidx.compose.animation.core.animateFloatAsState
+@@ -102,11 +109,11 @@ fun ExerciseLibraryScreen(
+     val isAnyFilterActive = state.favoritesOnly || activeMuscle != null || activeEquipment != null || state.searchQuery.isNotEmpty()
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+                 colors = TopAppBarDefaults.topAppBarColors(
+-                    containerColor = Color(0xFF000000)
++                    containerColor = RowexBg
+                 ),
+                 navigationIcon = {
+                     IconButton(onClick = onNavigateBack) {
+@@ -135,11 +142,11 @@ fun ExerciseLibraryScreen(
+                 actions = {
+                     Button(
+                         onClick = { showCreateCustomSheet = true },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                         shape = MaterialTheme.shapes.medium
+                     ) {
+-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(16.dp))
++                        Icon(Icons.Default.Add, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(16.dp))
+                         Spacer(Modifier.width(4.dp))
+                         Text("Custom", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                     }
+@@ -160,7 +167,7 @@ fun ExerciseLibraryScreen(
+                 OutlinedTextField(
+                     value = state.searchQuery,
+                     onValueChange = viewModel::onSearchQueryChanged,
+-                    placeholder = { Text("Search exercises or muscle groups…", color = Color(0xFF636366)) },
++                    placeholder = { Text("Search exercises or muscle groups…", color = RowexMuted) },
+                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93)) },
+                     trailingIcon = {
+                         if (state.searchQuery.isNotEmpty()) {
+@@ -170,10 +177,10 @@ fun ExerciseLibraryScreen(
+                         }
+                     },
+                     colors = OutlinedTextFieldDefaults.colors(
+-                        focusedContainerColor = Color(0xFF1C1C1E),
+-                        unfocusedContainerColor = Color(0xFF1C1C1E),
+-                        focusedBorderColor = Color(0xFF0A84FF),
+-                        unfocusedBorderColor = Color(0xFF2C2C2E),
++                        focusedContainerColor = RowexCardSurface,
++                        unfocusedContainerColor = RowexCardSurface,
++                        focusedBorderColor = RowexAccent,
++                        unfocusedBorderColor = RowexBorder,
+                         focusedTextColor = Color.White,
+                         unfocusedTextColor = Color.White
+                     ),
+@@ -193,7 +200,7 @@ fun ExerciseLibraryScreen(
+                     verticalAlignment = Alignment.CenterVertically
+                 ) {
+                     // Favorites Toggle Chip
+-                    FilterChip(
++                    LimeFilterChip(
+                         selected = state.favoritesOnly,
+                         onClick = {
+                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+@@ -217,10 +224,10 @@ fun ExerciseLibraryScreen(
+                             showMuscleSheet = true
+                         },
+                         shape = RoundedCornerShape(20.dp),
+-                        color = if (activeMuscle != null) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
++                        color = if (activeMuscle != null) RowexAccent.copy(alpha = 0.2f) else RowexCardSurface,
+                         border = BorderStroke(
+                             width = if (activeMuscle != null) 1.5.dp else 1.dp,
+-                            color = if (activeMuscle != null) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
++                            color = if (activeMuscle != null) RowexAccent else RowexBorder
+                         ),
+                         modifier = Modifier.weight(1f)
+                     ) {
+@@ -233,7 +240,7 @@ fun ExerciseLibraryScreen(
+                                 text = activeMuscle ?: "All Muscles",
+                                 fontSize = 13.sp,
+                                 fontWeight = if (activeMuscle != null) FontWeight.Bold else FontWeight.Medium,
+-                                color = if (activeMuscle != null) Color(0xFF0A84FF) else Color.White,
++                                color = if (activeMuscle != null) RowexAccent else Color.White,
+                                 maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis,
+                                 modifier = Modifier.weight(1f)
+@@ -242,7 +249,7 @@ fun ExerciseLibraryScreen(
+                                 Icon(
+                                     imageVector = Icons.Default.Close,
+                                     contentDescription = "Clear Muscle Filter",
+-                                    tint = Color(0xFF0A84FF),
++                                    tint = RowexAccent,
+                                     modifier = Modifier
+                                         .size(16.dp)
+                                         .clickable {
+@@ -267,10 +274,10 @@ fun ExerciseLibraryScreen(
+                             showEquipmentSheet = true
+                         },
+                         shape = RoundedCornerShape(20.dp),
+-                        color = if (activeEquipment != null) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
++                        color = if (activeEquipment != null) RowexAccent.copy(alpha = 0.2f) else RowexCardSurface,
+                         border = BorderStroke(
+                             width = if (activeEquipment != null) 1.5.dp else 1.dp,
+-                            color = if (activeEquipment != null) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
++                            color = if (activeEquipment != null) RowexAccent else RowexBorder
+                         ),
+                         modifier = Modifier.weight(1f)
+                     ) {
+@@ -283,7 +290,7 @@ fun ExerciseLibraryScreen(
+                                 text = activeEquipment ?: "All Equipment",
+                                 fontSize = 13.sp,
+                                 fontWeight = if (activeEquipment != null) FontWeight.Bold else FontWeight.Medium,
+-                                color = if (activeEquipment != null) Color(0xFF0A84FF) else Color.White,
++                                color = if (activeEquipment != null) RowexAccent else Color.White,
+                                 maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis,
+                                 modifier = Modifier.weight(1f)
+@@ -292,7 +299,7 @@ fun ExerciseLibraryScreen(
+                                 Icon(
+                                     imageVector = Icons.Default.Close,
+                                     contentDescription = "Clear Equipment Filter",
+-                                    tint = Color(0xFF0A84FF),
++                                    tint = RowexAccent,
+                                     modifier = Modifier
+                                         .size(16.dp)
+                                         .clickable {
+@@ -337,9 +344,9 @@ fun ExerciseLibraryScreen(
+                                 Spacer(Modifier.height(16.dp))
+                                 Button(
+                                     onClick = viewModel::resetAllFilters,
+-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
++                                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent)
+                                 ) {
+-                                    Text("Reset Filters", color = Color.White, fontWeight = FontWeight.Bold)
++                                    Text("Reset Filters", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                                 }
+                             }
+                         }
+@@ -353,7 +360,7 @@ fun ExerciseLibraryScreen(
+                                 end = spacing.lg,
+                                 bottom = if (selectionMode) 88.dp else spacing.xl
+                             ),
+-                            verticalArrangement = Arrangement.spacedBy(10.dp)
++                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                         ) {
+                             items(state.exercises, key = { it.id }) { exercise ->
+                                 ExerciseCard(
+@@ -385,7 +392,7 @@ fun ExerciseLibraryScreen(
+             if (selectionMode && selectedIds.isNotEmpty()) {
+                 Button(
+                     onClick = ::finishSelection,
+-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                     shape = MaterialTheme.shapes.medium,
+                     modifier = Modifier
+                         .align(Alignment.BottomCenter)
+@@ -397,7 +404,7 @@ fun ExerciseLibraryScreen(
+                         "Add ${formatPlural(selectedIds.size, "Exercise", "Exercises")}",
+                         fontSize = 16.sp,
+                         fontWeight = FontWeight.Bold,
+-                        color = Color.White
++                        color = RowexOnAccent
+                     )
+                 }
+             }
+@@ -408,7 +415,7 @@ fun ExerciseLibraryScreen(
+     if (showMuscleSheet) {
+         ModalBottomSheet(
+             onDismissRequest = { showMuscleSheet = false },
+-            containerColor = Color(0xFF1C1C1E)
++            containerColor = RowexCardSurface
+         ) {
+             Column(
+                 modifier = Modifier
+@@ -427,17 +434,17 @@ fun ExerciseLibraryScreen(
+                             viewModel.resetAllFilters()
+                             showMuscleSheet = false
+                         }) {
+-                            Text("Reset All", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
++                            Text("Reset All", color = Color.White, fontWeight = FontWeight.Bold)
+                         }
+                     }
+                 }
+ 
+-                HorizontalDivider(color = Color(0xFF2C2C2E))
++                HorizontalDivider(color = RowexBorder)
+ 
+                 // 2-Column Grid
+-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                     viewModel.muscleCategories.chunked(2).forEach { rowItems ->
+-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
++                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                             rowItems.forEach { cat ->
+                                 val displayName = if (cat == "All Muscles") "All Muscles" else cat
+                                 val rawMuscleKey = if (cat == "All Muscles") null else cat
+@@ -454,10 +461,10 @@ fun ExerciseLibraryScreen(
+                                     },
+                                     enabled = count > 0 || cat == "All Muscles",
+                                     shape = RoundedCornerShape(12.dp),
+-                                    color = if (isSelected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF2C2C2E),
++                                    color = if (isSelected) RowexAccent.copy(alpha = 0.2f) else RowexBorder,
+                                     border = BorderStroke(
+                                         width = if (isSelected) 1.5.dp else 1.dp,
+-                                        color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF3A3A3C)
++                                        color = if (isSelected) RowexAccent else Color(0xFF3A3A3C)
+                                     ),
+                                     modifier = Modifier
+                                         .weight(1f)
+@@ -472,7 +479,7 @@ fun ExerciseLibraryScreen(
+                                             text = displayName,
+                                             fontSize = 14.sp,
+                                             fontWeight = FontWeight.SemiBold,
+-                                            color = if (isSelected) Color(0xFF0A84FF) else Color.White,
++                                            color = if (isSelected) RowexAccent else Color.White,
+                                             maxLines = 1,
+                                             overflow = TextOverflow.Ellipsis,
+                                             modifier = Modifier.weight(1f)
+@@ -480,7 +487,7 @@ fun ExerciseLibraryScreen(
+                                         Text(
+                                             text = "($count)",
+                                             fontSize = 12.sp,
+-                                            color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
++                                            color = if (isSelected) RowexAccent else Color(0xFF8E8E93)
+                                         )
+                                     }
+                                 }
+@@ -499,7 +506,7 @@ fun ExerciseLibraryScreen(
+     if (showEquipmentSheet) {
+         ModalBottomSheet(
+             onDismissRequest = { showEquipmentSheet = false },
+-            containerColor = Color(0xFF1C1C1E)
++            containerColor = RowexCardSurface
+         ) {
+             Column(
+                 modifier = Modifier
+@@ -518,17 +525,17 @@ fun ExerciseLibraryScreen(
+                             viewModel.resetAllFilters()
+                             showEquipmentSheet = false
+                         }) {
+-                            Text("Reset All", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
++                            Text("Reset All", color = Color.White, fontWeight = FontWeight.Bold)
+                         }
+                     }
+                 }
+ 
+-                HorizontalDivider(color = Color(0xFF2C2C2E))
++                HorizontalDivider(color = RowexBorder)
+ 
+                 // 2-Column Grid
+-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                     viewModel.equipmentCategories.chunked(2).forEach { rowItems ->
+-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
++                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                             rowItems.forEach { cat ->
+                                 val displayName = if (cat == "All Equipment") "All Equipment" else cat
+                                 val rawEquipKey = if (cat == "All Equipment") null else cat
+@@ -545,10 +552,10 @@ fun ExerciseLibraryScreen(
+                                     },
+                                     enabled = count > 0 || cat == "All Equipment",
+                                     shape = RoundedCornerShape(12.dp),
+-                                    color = if (isSelected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF2C2C2E),
++                                    color = if (isSelected) RowexAccent.copy(alpha = 0.2f) else RowexBorder,
+                                     border = BorderStroke(
+                                         width = if (isSelected) 1.5.dp else 1.dp,
+-                                        color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF3A3A3C)
++                                        color = if (isSelected) RowexAccent else Color(0xFF3A3A3C)
+                                     ),
+                                     modifier = Modifier
+                                         .weight(1f)
+@@ -563,7 +570,7 @@ fun ExerciseLibraryScreen(
+                                             text = displayName,
+                                             fontSize = 14.sp,
+                                             fontWeight = FontWeight.SemiBold,
+-                                            color = if (isSelected) Color(0xFF0A84FF) else Color.White,
++                                            color = if (isSelected) RowexAccent else Color.White,
+                                             maxLines = 1,
+                                             overflow = TextOverflow.Ellipsis,
+                                             modifier = Modifier.weight(1f)
+@@ -571,7 +578,7 @@ fun ExerciseLibraryScreen(
+                                         Text(
+                                             text = "($count)",
+                                             fontSize = 12.sp,
+-                                            color = if (isSelected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
++                                            color = if (isSelected) RowexAccent else Color(0xFF8E8E93)
+                                         )
+                                     }
+                                 }
+@@ -628,10 +635,10 @@ private fun ExerciseCard(
+     Surface(
+         onClick = onClick,
+         shape = MaterialTheme.shapes.medium,
+-        color = if (selected) Color(0xFF0A84FF).copy(alpha = 0.2f) else Color(0xFF1C1C1E),
++        color = if (selected) RowexAccent.copy(alpha = 0.2f) else RowexCardSurface,
+         border = BorderStroke(
+             width = if (selected) 1.5.dp else 1.dp,
+-            color = if (selected) Color(0xFF0A84FF) else Color(0xFF2C2C2E)
++            color = if (selected) RowexAccent else RowexBorder
+         ),
+         modifier = Modifier.fillMaxWidth()
+     ) {
+@@ -653,17 +660,17 @@ private fun ExerciseCard(
+                 )
+                 Spacer(modifier = Modifier.height(6.dp))
+                 Row(
+-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
++                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                     verticalAlignment = Alignment.CenterVertically
+                 ) {
+                     RowexBadge(
+                         text = exercise.primaryMuscleGroup.displayName,
+-                        containerColor = Color(0xFF2C2C2E),
++                        containerColor = RowexBorder,
+                         contentColor = Color.White
+                     )
+                     RowexBadge(
+                         text = exercise.equipment.displayName,
+-                        containerColor = Color(0xFF2C2C2E),
++                        containerColor = RowexBorder,
+                         contentColor = Color(0xFF8E8E93)
+                     )
+                 }
+@@ -693,7 +700,7 @@ private fun ExerciseCard(
+                     Icon(
+                         imageVector = if (exercise.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                         contentDescription = "Favorite",
+-                        tint = if (exercise.isFavorite) Color(0xFFFF3B30) else Color(0xFF636366),
++                        tint = if (exercise.isFavorite) Color(0xFFFF3B30) else RowexMuted,
+                         modifier = Modifier.size(20.dp)
+                     )
+                 }
+@@ -703,7 +710,7 @@ private fun ExerciseCard(
+                         imageVector = if (selected) Icons.Default.Check else Icons.Default.Add,
+                         contentDescription = if (selected) "Selected" else "Add",
+                         modifier = Modifier.size(24.dp),
+-                        tint = if (selected) Color(0xFF0A84FF) else Color(0xFF8E8E93)
++                        tint = if (selected) RowexAccent else Color(0xFF8E8E93)
+                     )
+                 }
+             }
+diff --git a/app/src/main/java/com/example/rowex/ui/history/HistoryScreen.kt b/app/src/main/java/com/example/rowex/ui/history/HistoryScreen.kt
+index 7257518..1a84703 100644
+--- a/app/src/main/java/com/example/rowex/ui/history/HistoryScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/history/HistoryScreen.kt
+@@ -1,5 +1,7 @@
+ package com.example.rowex.ui.history
+ 
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexMuted
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+@@ -363,7 +365,7 @@ private fun SessionDetailSheet(
+                     Text(
+                         text = session.name,
+                         style = MaterialTheme.typography.headlineSmall
+-                    )
++                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
+                     Text(
+                         text = formattedDate,
+                         style = MaterialTheme.typography.bodySmall,
+@@ -420,7 +422,7 @@ private fun SessionDetailSheet(
+                         text = exercise.exerciseName,
+                         style = MaterialTheme.typography.titleMedium,
+                         modifier = Modifier.weight(1f)
+-                    )
++                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
+                     RowexBadge(text = exercise.primaryMuscleGroup.displayName)
+                 }
+                 Spacer(modifier = Modifier.height(10.dp))
+@@ -449,7 +451,7 @@ private fun SessionDetailSheet(
+                             Text(
+                                 text = "Set ${set.setNumber}",
+                                 style = RowexNumericTextStyles.InlineValue,
+-                                color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else Color(0xFF636366)
++                                color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else RowexMuted
+                             )
+                             if (set.setType.name != "WORKING") {
+                                 RowexBadge(text = set.setType.displayName)
+@@ -457,7 +459,7 @@ private fun SessionDetailSheet(
+                             if (!set.isCompleted) {
+                                 RowexBadge(
+                                     text = "Skipped",
+-                                    containerColor = Color(0xFF2C2C2E),
++                                    containerColor = RowexBorder,
+                                     contentColor = Color(0xFF8E8E93)
+                                 )
+                             }
+@@ -465,7 +467,7 @@ private fun SessionDetailSheet(
+                         Text(
+                             text = "$w × $r",
+                             style = RowexNumericTextStyles.InlineValue,
+-                            color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else Color(0xFF636366)
++                            color = if (set.isCompleted) MaterialTheme.colorScheme.onSurface else RowexMuted
+                         )
+                     }
+                 }
+@@ -479,7 +481,7 @@ private fun SessionDetailSheet(
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .height(50.dp),
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E))
++                colors = ButtonDefaults.buttonColors(containerColor = RowexBorder)
+             ) {
+                 Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFFF3B30))
+                 Spacer(modifier = Modifier.width(8.dp))
+diff --git a/app/src/main/java/com/example/rowex/ui/home/HomeScreen.kt b/app/src/main/java/com/example/rowex/ui/home/HomeScreen.kt
+index fcab5e4..830db5a 100644
+--- a/app/src/main/java/com/example/rowex/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/home/HomeScreen.kt
+@@ -1,5 +1,11 @@
+ package com.example.rowex.ui.home
+ 
++import com.example.rowex.ui.components.GlowingStartButton
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexBg
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.fadeIn
+@@ -105,11 +111,11 @@ fun HomeScreen(
+     val greetingName = state.userProfile.name.ifBlank { state.userProfile.username.ifBlank { "Athlete" } }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+                 colors = TopAppBarDefaults.topAppBarColors(
+-                    containerColor = Color(0xFF000000)
++                    containerColor = RowexBg
+                 ),
+                 title = {
+                     Column {
+@@ -216,7 +222,7 @@ fun HomeScreen(
+                             value = "${state.completedSessionsCountThisWeek}",
+                             unit = "completed",
+                             icon = Icons.Default.CheckCircle,
+-                            accentColor = Color(0xFF0A84FF),
++                            accentColor = RowexAccent,
+                             modifier = Modifier.weight(1f)
+                         )
+                         RowexMetricTile(
+@@ -289,8 +295,8 @@ private fun WeeklyGoalHeroCard(
+     Surface(
+         modifier = Modifier.fillMaxWidth(),
+         shape = RoundedCornerShape(20.dp),
+-        color = Color(0xFF1C1C1E),
+-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
++        color = RowexCardSurface,
++        border = androidx.compose.foundation.BorderStroke(1.dp, RowexBorder)
+     ) {
+         Column(
+             modifier = Modifier.padding(20.dp),
+@@ -312,8 +318,8 @@ private fun WeeklyGoalHeroCard(
+                         CircularProgressIndicator(
+                             progress = { progressRatio },
+                             modifier = Modifier.fillMaxSize(),
+-                            color = Color(0xFF0A84FF),
+-                            trackColor = Color(0xFF2C2C2E),
++                            color = RowexAccent,
++                            trackColor = RowexBorder,
+                             strokeWidth = 5.dp
+                         )
+                         Text(
+@@ -349,16 +355,7 @@ private fun WeeklyGoalHeroCard(
+                 }
+             }
+ 
+-            Button(
+-                onClick = onStart,
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+-                shape = RoundedCornerShape(14.dp),
+-                modifier = Modifier.fillMaxWidth().height(48.dp)
+-            ) {
+-                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+-                Spacer(modifier = Modifier.width(8.dp))
+-                Text("Start Workout", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+-            }
++            GlowingStartButton(text = "Start Workout", onClick = onStart)
+         }
+     }
+ }
+@@ -402,7 +399,7 @@ private fun WorkoutCalendarView(
+         modifier = Modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(16.dp))
+-            .background(Color(0xFF1C1C1E))
++            .background(RowexCardSurface)
+             .padding(16.dp)
+     ) {
+         Row(
+@@ -473,7 +470,7 @@ private fun WorkoutCalendarView(
+ 
+         Spacer(modifier = Modifier.height(8.dp))
+ 
+-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
++        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+             for (r in 0 until rows) {
+                 Row(
+                     modifier = Modifier.fillMaxWidth(),
+@@ -514,7 +511,7 @@ private fun WorkoutCalendarView(
+                                 }
+ 
+                                 val textColor = when {
+-                                    isWorkoutDay -> Color(0xFF1C1C1E)
++                                    isWorkoutDay -> RowexCardSurface
+                                     isToday -> Color.White
+                                     else -> Color.White
+                                 }
+@@ -535,14 +532,14 @@ private fun WorkoutCalendarView(
+                                                 .align(Alignment.TopEnd)
+                                                 .size(14.dp)
+                                                 .clip(CircleShape)
+-                                                .background(Color(0xFF0A84FF)),
++                                                .background(RowexAccent),
+                                             contentAlignment = Alignment.Center
+                                         ) {
+                                             Text(
+                                                 text = "$count",
+                                                 fontSize = 9.sp,
+                                                 fontWeight = FontWeight.Bold,
+-                                                color = Color.White
++                                                color = RowexOnAccent
+                                             )
+                                         }
+                                     }
+@@ -579,7 +576,7 @@ private fun ActiveSessionBanner(
+     RowexCard(
+         onClick = onResume,
+         containerColor = Color(0xFF07284A),
+-        borderColor = Color(0xFF0A84FF)
++        borderColor = RowexAccent
+     ) {
+         Row(
+             modifier = Modifier.fillMaxWidth(),
+@@ -594,18 +591,18 @@ private fun ActiveSessionBanner(
+                     modifier = Modifier
+                         .size(8.dp)
+                         .clip(CircleShape)
+-                        .background(Color(0xFF0A84FF))
++                        .background(RowexAccent)
+                 )
+                 Text(
+                     text = "LIVE SESSION",
+                     style = MaterialTheme.typography.labelSmall,
+                     fontWeight = FontWeight.Bold,
+-                    color = Color(0xFF0A84FF)
++                    color = RowexAccent
+                 )
+             }
+             RowexBadge(
+                 text = formatElapsedTimer(session.startTimeEpochMs, nowMs),
+-                containerColor = Color(0xFF1C1C1E),
++                containerColor = RowexCardSurface,
+                 contentColor = Color.White
+             )
+         }
+@@ -616,7 +613,7 @@ private fun ActiveSessionBanner(
+             text = session.name,
+             style = MaterialTheme.typography.titleLarge,
+             color = Color.White
+-        )
++        , maxLines = 1, overflow = TextOverflow.Ellipsis)
+         Spacer(modifier = Modifier.height(2.dp))
+         Text(
+             text = "${formatPlural(session.exercises.size, "exercise", "exercises")} · $completedSets/$totalSets sets completed",
+@@ -628,7 +625,7 @@ private fun ActiveSessionBanner(
+ 
+         Button(
+             onClick = onResume,
+-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
++            colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .heightIn(min = 48.dp)
+@@ -663,14 +660,14 @@ private fun RecentSessionRow(session: WorkoutSession) {
+                     modifier = Modifier
+                         .size(40.dp)
+                         .clip(MaterialTheme.shapes.small)
+-                        .background(Color(0xFF2C2C2E)),
++                        .background(RowexBorder),
+                     contentAlignment = Alignment.Center
+                 ) {
+                     Icon(
+                         imageVector = Icons.Default.CalendarToday,
+                         contentDescription = null,
+                         modifier = Modifier.size(18.dp),
+-                        tint = Color(0xFF0A84FF)
++                        tint = RowexAccent
+                     )
+                 }
+                 Column {
+@@ -694,7 +691,7 @@ private fun RecentSessionRow(session: WorkoutSession) {
+             Spacer(modifier = Modifier.width(8.dp))
+             Row(
+                 verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.spacedBy(6.dp)
++                horizontalArrangement = Arrangement.spacedBy(8.dp)
+             ) {
+                 RowexBadge(
+                     text = formatDurationShort(session.startTimeEpochMs, session.endTimeEpochMs)
+@@ -744,7 +741,7 @@ private fun PlanQuickStartCard(
+                 Icon(
+                     imageVector = Icons.Default.PlayArrow,
+                     contentDescription = "Start ${plan.name}",
+-                    tint = Color(0xFF0A84FF)
++                    tint = RowexAccent
+                 )
+             }
+         }
+diff --git a/app/src/main/java/com/example/rowex/ui/navigation/RowexNavHost.kt b/app/src/main/java/com/example/rowex/ui/navigation/RowexNavHost.kt
+index 35cd4f0..ad8e73a 100644
+--- a/app/src/main/java/com/example/rowex/ui/navigation/RowexNavHost.kt
++++ b/app/src/main/java/com/example/rowex/ui/navigation/RowexNavHost.kt
+@@ -1,5 +1,9 @@
+ package com.example.rowex.ui.navigation
+ 
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexBg
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.core.tween
+ import androidx.compose.animation.fadeIn
+@@ -149,13 +153,13 @@ fun RowexNavHost(
+                 if (showBottomBar) {
+                     Surface(
+                         modifier = Modifier.fillMaxWidth(),
+-                        color = Color(0xFF000000),
++                        color = RowexBg,
+                         tonalElevation = 0.dp
+                     ) {
+                         Column(modifier = Modifier.fillMaxWidth()) {
+                             HorizontalDivider(
+                                 thickness = 0.5.dp,
+-                                color = Color(0xFF2C2C2E)
++                                color = RowexBorder
+                             )
+                             Row(
+                                 modifier = Modifier
+@@ -181,15 +185,15 @@ fun RowexNavHost(
+                                             painter = painterResource(id = item.iconResId),
+                                             contentDescription = item.title,
+                                             modifier = Modifier.size(22.dp),
+-                                            tint = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
++                                            tint = if (selected) RowexAccent else Color(0xFF8E8E93)
+                                         )
+                                         Spacer(modifier = Modifier.height(4.dp))
+                                         Text(
+                                             text = item.title,
+                                             fontSize = 11.sp,
+                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+-                                            color = if (selected) Color(0xFF0789F9) else Color(0xFF8E8E93)
+-                                        )
++                                            color = if (selected) RowexAccent else Color(0xFF8E8E93)
++                                        , maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                     }
+                                 }
+                             }
+@@ -394,8 +398,8 @@ private fun FloatingActiveWorkoutBar(
+             .padding(horizontal = 16.dp, vertical = 6.dp)
+             .height(58.dp),
+         shape = RoundedCornerShape(28.dp),
+-        color = Color(0xFF1C1C1E),
+-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
++        color = RowexCardSurface,
++        border = androidx.compose.foundation.BorderStroke(1.dp, RowexBorder)
+     ) {
+         Row(
+             modifier = Modifier
+@@ -409,7 +413,7 @@ private fun FloatingActiveWorkoutBar(
+                 modifier = Modifier
+                     .size(42.dp)
+                     .clip(CircleShape)
+-                    .background(Color(0xFF2C2C2E))
++                    .background(RowexBorder)
+                     .clickable(onClick = onExpand),
+                 contentAlignment = Alignment.Center
+             ) {
+@@ -461,7 +465,7 @@ private fun FloatingActiveWorkoutBar(
+                 modifier = Modifier
+                     .size(42.dp)
+                     .clip(CircleShape)
+-                    .background(Color(0xFF2C2C2E))
++                    .background(RowexBorder)
+                     .clickable(onClick = onDiscard),
+                 contentAlignment = Alignment.Center
+             ) {
+diff --git a/app/src/main/java/com/example/rowex/ui/onboarding/OnboardingScreen.kt b/app/src/main/java/com/example/rowex/ui/onboarding/OnboardingScreen.kt
+index 9a4c9b4..e2df834 100644
+--- a/app/src/main/java/com/example/rowex/ui/onboarding/OnboardingScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/onboarding/OnboardingScreen.kt
+@@ -1,5 +1,12 @@
+ package com.example.rowex.ui.onboarding
+ 
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.components.LimeSegmentedSwitch
++import com.example.rowex.ui.theme.RowexBg
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.ExperimentalAnimationApi
+@@ -82,7 +89,7 @@ fun OnboardingScreen(
+ 
+     Surface(
+         modifier = Modifier.fillMaxSize(),
+-        color = Color(0xFF000000)
++        color = RowexBg
+     ) {
+         Column(
+             modifier = Modifier
+@@ -183,7 +190,7 @@ fun OnboardingScreen(
+                 else -> true
+             }
+ 
+-            val buttonColor = if (state.currentStep >= 3) Color(0xFF0789F9) else if (isButtonEnabled) Color(0xFF0789F9) else Color(0xFF2C2C2E)
++            val buttonColor = if (state.currentStep >= 3) RowexAccent else if (isButtonEnabled) RowexAccent else RowexBorder
+ 
+             Button(
+                 onClick = {
+@@ -195,7 +202,7 @@ fun OnboardingScreen(
+                 enabled = isButtonEnabled,
+                 colors = ButtonDefaults.buttonColors(
+                     containerColor = buttonColor,
+-                    contentColor = Color.White,
++                    contentColor = RowexOnAccent,
+                     disabledContainerColor = Color(0xFF8E8E93).copy(alpha = 0.3f),
+                     disabledContentColor = Color.White.copy(alpha = 0.5f)
+                 ),
+@@ -244,14 +251,14 @@ private fun NameStepScreen(
+         OutlinedTextField(
+             value = name,
+             onValueChange = onNameChange,
+-            placeholder = { Text("Enter your name", color = Color(0xFF636366)) },
++            placeholder = { Text("Enter your name", color = RowexMuted) },
+             singleLine = true,
+             shape = RoundedCornerShape(16.dp),
+             colors = OutlinedTextFieldDefaults.colors(
+-                focusedContainerColor = Color(0xFF1C1C1E),
+-                unfocusedContainerColor = Color(0xFF1C1C1E),
+-                focusedBorderColor = Color(0xFF0789F9),
+-                unfocusedBorderColor = Color(0xFF2C2C2E),
++                focusedContainerColor = RowexCardSurface,
++                unfocusedContainerColor = RowexCardSurface,
++                focusedBorderColor = RowexAccent,
++                unfocusedBorderColor = RowexBorder,
+                 focusedTextColor = Color.White,
+                 unfocusedTextColor = Color.White
+             ),
+@@ -435,49 +442,11 @@ private fun HeightStepScreen(
+         Spacer(modifier = Modifier.height(24.dp))
+ 
+         // Segmented Control
+-        Row(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .height(48.dp)
+-                .clip(RoundedCornerShape(14.dp))
+-                .background(Color(0xFF1C1C1E))
+-                .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(14.dp))
+-                .padding(4.dp)
+-        ) {
+-            Box(
+-                modifier = Modifier
+-                    .weight(1f)
+-                    .fillMaxHeight()
+-                    .clip(RoundedCornerShape(10.dp))
+-                    .background(if (heightUnit == "cm") Color(0xFF0789F9) else Color.Transparent)
+-                    .clickable { onUnitChange("cm") },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = "Centimeters",
+-                    color = Color.White,
+-                    fontWeight = FontWeight.SemiBold,
+-                    fontSize = 14.sp
+-                )
+-            }
+-
+-            Box(
+-                modifier = Modifier
+-                    .weight(1f)
+-                    .fillMaxHeight()
+-                    .clip(RoundedCornerShape(10.dp))
+-                    .background(if (heightUnit == "ft_in") Color(0xFF0789F9) else Color.Transparent)
+-                    .clickable { onUnitChange("ft_in") },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = "Feet and Inches",
+-                    color = Color.White,
+-                    fontWeight = FontWeight.SemiBold,
+-                    fontSize = 14.sp
+-                )
+-            }
+-        }
++        LimeSegmentedSwitch(
++            options = listOf("Centimeters", "Feet and Inches"),
++            selectedIndex = listOf("cm", "ft_in").indexOf(heightUnit),
++            onSelected = { onUnitChange(if (it == 0) "cm" else "ft_in") }
++        )
+ 
+         Spacer(modifier = Modifier.height(60.dp))
+ 
+@@ -527,13 +496,13 @@ private fun OptionCard(
+     Surface(
+         onClick = onClick,
+         shape = RoundedCornerShape(16.dp),
+-        color = Color(0xFF1C1C1E),
++        color = RowexCardSurface,
+         modifier = Modifier
+             .fillMaxWidth()
+             .height(72.dp)
+             .border(
+                 width = if (isSelected) 2.dp else 1.dp,
+-                color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E),
++                color = if (isSelected) RowexAccent else RowexBorder,
+                 shape = RoundedCornerShape(16.dp)
+             )
+     ) {
+@@ -562,7 +531,7 @@ private fun OptionCard(
+                 selected = isSelected,
+                 onClick = null,
+                 colors = RadioButtonDefaults.colors(
+-                    selectedColor = Color(0xFF0789F9),
++                    selectedColor = RowexAccent,
+                     unselectedColor = Color(0xFF48484A)
+                 )
+             )
+@@ -605,8 +574,8 @@ private fun <T> WheelPicker(
+     Box(
+         modifier = modifier
+             .clip(RoundedCornerShape(16.dp))
+-            .background(Color(0xFF1C1C1E))
+-            .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(16.dp)),
++            .background(RowexCardSurface)
++            .border(1.dp, RowexBorder, RoundedCornerShape(16.dp)),
+         contentAlignment = Alignment.Center
+     ) {
+         // Selection highlight box
+@@ -614,7 +583,7 @@ private fun <T> WheelPicker(
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .height(48.dp)
+-                .background(Color(0xFF2C2C2E), RoundedCornerShape(12.dp))
++                .background(RowexBorder, RoundedCornerShape(12.dp))
+         )
+ 
+         LazyColumn(
+diff --git a/app/src/main/java/com/example/rowex/ui/plans/WorkoutPlansScreen.kt b/app/src/main/java/com/example/rowex/ui/plans/WorkoutPlansScreen.kt
+index 8e7e1da..3e8e2da 100644
+--- a/app/src/main/java/com/example/rowex/ui/plans/WorkoutPlansScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/plans/WorkoutPlansScreen.kt
+@@ -1,5 +1,8 @@
+ package com.example.rowex.ui.plans
+ 
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+@@ -134,13 +137,13 @@ fun WorkoutPlansScreen(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .height(56.dp),
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                         shape = MaterialTheme.shapes.medium
+                     ) {
+                         Icon(
+                             imageVector = Icons.Default.Add,
+                             contentDescription = null,
+-                            tint = Color.White,
++                            tint = RowexOnAccent,
+                             modifier = Modifier.size(24.dp)
+                         )
+                         Spacer(modifier = Modifier.width(10.dp))
+@@ -148,7 +151,7 @@ fun WorkoutPlansScreen(
+                             text = "Start Empty Workout",
+                             fontSize = 17.sp,
+                             fontWeight = FontWeight.Bold,
+-                            color = Color.White
++                            color = RowexOnAccent
+                         )
+                     }
+                 }
+@@ -259,13 +262,13 @@ private fun StarterTemplateCard(
+             Spacer(modifier = Modifier.width(12.dp))
+             Button(
+                 onClick = onStart,
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E)),
++                colors = ButtonDefaults.buttonColors(containerColor = RowexCardSurface),
+                 shape = MaterialTheme.shapes.small
+             ) {
+                 Icon(
+                     imageVector = Icons.Default.PlayArrow,
+                     contentDescription = null,
+-                    tint = Color(0xFF0789F9),
++                    tint = RowexAccent,
+                     modifier = Modifier.size(18.dp)
+                 )
+                 Spacer(modifier = Modifier.width(4.dp))
+@@ -285,7 +288,7 @@ private fun RoutineActionCardWithPlus(
+         onClick = onClick,
+         modifier = modifier.height(104.dp),
+         shape = MaterialTheme.shapes.medium,
+-        color = Color(0xFF1C1C1E)
++        color = RowexCardSurface
+     ) {
+         Column(
+             horizontalAlignment = Alignment.CenterHorizontally,
+@@ -320,7 +323,7 @@ private fun RoutineActionCardWithPainter(
+         onClick = onClick,
+         modifier = modifier.height(104.dp),
+         shape = MaterialTheme.shapes.medium,
+-        color = Color(0xFF1C1C1E)
++        color = RowexCardSurface
+     ) {
+         Column(
+             horizontalAlignment = Alignment.CenterHorizontally,
+diff --git a/app/src/main/java/com/example/rowex/ui/profile/ProfileScreen.kt b/app/src/main/java/com/example/rowex/ui/profile/ProfileScreen.kt
+index e9ddf9c..3b2bb2b 100644
+--- a/app/src/main/java/com/example/rowex/ui/profile/ProfileScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/profile/ProfileScreen.kt
+@@ -1,5 +1,17 @@
+ package com.example.rowex.ui.profile
+ 
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.Animatable
++import com.example.rowex.ui.components.LimeSegmentedSwitch
++import com.example.rowex.ui.components.LimeFilterChip
++import com.example.rowex.ui.theme.RowexOnAccent
++import com.example.rowex.ui.theme.RowexBg
++import com.example.rowex.ui.theme.RowexAccent
++import com.example.rowex.ui.theme.RowexMuted
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
+ import android.view.HapticFeedbackConstants
+ import androidx.compose.foundation.Canvas
+ import androidx.compose.foundation.background
+@@ -201,11 +213,11 @@ fun ProfileScreen(
+     }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+                 colors = TopAppBarDefaults.topAppBarColors(
+-                    containerColor = Color(0xFF000000)
++                    containerColor = RowexBg
+                 ),
+                 title = {
+                     Text(
+@@ -264,8 +276,8 @@ fun ProfileScreen(
+                         modifier = Modifier
+                             .size(80.dp)
+                             .clip(CircleShape)
+-                            .background(Color(0xFF1C1C1E))
+-                            .border(1.dp, Color(0xFF2C2C2E), CircleShape),
++                            .background(RowexCardSurface)
++                            .border(1.dp, RowexBorder, CircleShape),
+                         contentAlignment = Alignment.Center
+                     ) {
+                         Icon(
+@@ -339,7 +351,7 @@ fun ProfileScreen(
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .clip(RoundedCornerShape(16.dp))
+-                        .background(Color(0xFF1C1C1E))
++                        .background(RowexCardSurface)
+                         .padding(16.dp)
+                 ) {
+                     Row(
+@@ -372,13 +384,13 @@ fun ProfileScreen(
+                                 Text(
+                                     text = selectedTimeframe,
+                                     fontSize = 14.sp,
+-                                    color = Color(0xFF0789F9),
++                                    color = RowexAccent,
+                                     fontWeight = FontWeight.Medium
+                                 )
+                                 Icon(
+                                     imageVector = Icons.Default.KeyboardArrowDown,
+                                     contentDescription = null,
+-                                    tint = Color(0xFF0789F9),
++                                    tint = RowexAccent,
+                                     modifier = Modifier.size(18.dp)
+                                 )
+                             }
+@@ -414,7 +426,7 @@ fun ProfileScreen(
+                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                         listOf("Duration", "Volume", "Reps").forEach { chipLabel ->
+                             val isSelected = selectedChartMetric == chipLabel
+-                            FilterChip(
++                            LimeFilterChip(
+                                 selected = isSelected,
+                                 onClick = {
+                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+@@ -426,15 +438,7 @@ fun ProfileScreen(
+                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                         fontSize = 14.sp
+                                     )
+-                                },
+-                                shape = RoundedCornerShape(20.dp),
+-                                colors = FilterChipDefaults.filterChipColors(
+-                                    selectedContainerColor = Color(0xFF0789F9),
+-                                    selectedLabelColor = Color.White,
+-                                    containerColor = Color(0xFF2C2C2E),
+-                                    labelColor = Color(0xFF8E8E93)
+-                                ),
+-                                border = null
++                                }
+                             )
+                         }
+                     }
+@@ -484,7 +488,7 @@ fun ProfileScreen(
+                             )
+                             Spacer(modifier = Modifier.height(6.dp))
+                             val currentWeightVal = if (state.userProfile.weightUnit == "lbs") state.userProfile.weightValue * 2.20462 else state.userProfile.weightValue
+-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                 Text(
+                                     text = formatWeight(currentWeightVal),
+                                     style = RowexNumericTextStyles.HeroMetric,
+@@ -501,10 +505,10 @@ fun ProfileScreen(
+ 
+                         Button(
+                             onClick = { showLogWeightSheet = true },
+-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)),
++                            colors = ButtonDefaults.buttonColors(containerColor = RowexBorder),
+                             shape = RoundedCornerShape(12.dp)
+                         ) {
+-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF0789F9), modifier = Modifier.size(16.dp))
++                            Icon(Icons.Default.Add, contentDescription = null, tint = RowexAccent, modifier = Modifier.size(16.dp))
+                             Spacer(Modifier.width(4.dp))
+                             Text("Log Weight", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                         }
+@@ -554,7 +558,7 @@ fun ProfileScreen(
+         var wInput by remember { mutableStateOf(state.userProfile.weightValue.toInt().toString()) }
+         ModalBottomSheet(
+             onDismissRequest = { showLogWeightSheet = false },
+-            containerColor = Color(0xFF1C1C1E)
++            containerColor = RowexCardSurface
+         ) {
+             Column(
+                 modifier = Modifier.fillMaxWidth().padding(24.dp),
+@@ -569,9 +573,9 @@ fun ProfileScreen(
+                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                     singleLine = true,
+                     colors = OutlinedTextFieldDefaults.colors(
+-                        focusedContainerColor = Color(0xFF2C2C2E),
+-                        unfocusedContainerColor = Color(0xFF2C2C2E),
+-                        focusedBorderColor = Color(0xFF0789F9),
++                        focusedContainerColor = RowexBorder,
++                        unfocusedContainerColor = RowexBorder,
++                        focusedBorderColor = RowexAccent,
+                         unfocusedBorderColor = Color.Transparent,
+                         focusedTextColor = Color.White,
+                         unfocusedTextColor = Color.White
+@@ -590,11 +594,11 @@ fun ProfileScreen(
+                             showLogWeightSheet = false
+                         }
+                     },
+-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
++                    colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
+                     shape = RoundedCornerShape(16.dp),
+                     modifier = Modifier.fillMaxWidth().height(50.dp)
+                 ) {
+-                    Text("Save Weight", color = Color.White, fontWeight = FontWeight.Bold)
++                    Text("Save Weight", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                 }
+             }
+         }
+@@ -619,10 +623,10 @@ private fun SettingsMainScreen(
+     var soundHaptics by remember { mutableStateOf(true) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Settings", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -644,7 +648,7 @@ private fun SettingsMainScreen(
+                 Text("Personal", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                 Surface(
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Column {
+@@ -653,7 +657,7 @@ private fun SettingsMainScreen(
+                             subtitle = "Name, avatar, height, body weight",
+                             onClick = { onNavigate(ProfileSubScreen.EDIT_PROFILE) }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Training Goal",
+                             subtitle = userProfile.topGoal.ifBlank { "Build Muscle" },
+@@ -668,7 +672,7 @@ private fun SettingsMainScreen(
+                 Text("Workout", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                 Surface(
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Column {
+@@ -677,27 +681,27 @@ private fun SettingsMainScreen(
+                             subtitle = "90s · Auto-start on set check",
+                             onClick = {}
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsToggleRow(
+                             title = "Keep Screen Awake",
+                             subtitle = "Prevent display sleep during active workout",
+                             checked = keepAwake,
+                             onCheckedChange = { keepAwake = it }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsToggleRow(
+                             title = "Sound & Haptics",
+                             subtitle = "Vibration & check-off audio tick",
+                             checked = soundHaptics,
+                             onCheckedChange = { soundHaptics = it }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Barbell & Plate Defaults",
+                             subtitle = "20 kg Olympic bar",
+                             onClick = {}
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Warm-up & Auto-fill",
+                             subtitle = "Auto-fill previous set values",
+@@ -712,7 +716,7 @@ private fun SettingsMainScreen(
+                 Text("Preferences", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                 Surface(
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Column {
+@@ -721,13 +725,13 @@ private fun SettingsMainScreen(
+                             subtitle = if (userProfile.weightUnit == "lbs") "Imperial (lbs / in)" else "Metric (kg / cm)",
+                             onClick = { onNavigate(ProfileSubScreen.UNITS) }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Theme & Accent",
+                             subtitle = "OLED Dark · Electric Blue",
+                             onClick = { onNavigate(ProfileSubScreen.THEME) }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Notifications",
+                             subtitle = "Rest-timer background alerts & workout reminders",
+@@ -742,7 +746,7 @@ private fun SettingsMainScreen(
+                 Text("Data & Storage", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                 Surface(
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Column {
+@@ -751,13 +755,13 @@ private fun SettingsMainScreen(
+                             subtitle = "On this device · Offline-First",
+                             onClick = {}
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Export & Import Data",
+                             subtitle = "JSON backup & Hevy CSV import",
+                             onClick = { onNavigate(ProfileSubScreen.EXPORT_IMPORT) }
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Reset All Data",
+                             subtitle = "Permanently clear local database",
+@@ -773,7 +777,7 @@ private fun SettingsMainScreen(
+                 Text("About", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                 Surface(
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Column {
+@@ -782,7 +786,7 @@ private fun SettingsMainScreen(
+                             subtitle = "Report issues or suggest features",
+                             onClick = {}
+                         )
+-                        HorizontalDivider(color = Color(0xFF2C2C2E))
++                        HorizontalDivider(color = RowexBorder)
+                         SettingsRow(
+                             title = "Privacy Policy",
+                             subtitle = "100% offline — zero data leaves your device",
+@@ -928,10 +932,10 @@ private fun EditProfileScreen(
+     }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Edit Profile", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -954,11 +958,11 @@ private fun EditProfileScreen(
+                                 )
+                             )
+                         },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+-                        shape = RoundedCornerShape(18.dp),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                        shape = RoundedCornerShape(20.dp),
+                         modifier = Modifier.padding(end = 12.dp)
+                     ) {
+-                        Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text("Done", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+                 }
+             )
+@@ -980,13 +984,13 @@ private fun EditProfileScreen(
+                         modifier = Modifier
+                             .size(88.dp)
+                             .clip(CircleShape)
+-                            .background(Color(0xFF1C1C1E)),
++                            .background(RowexCardSurface),
+                         contentAlignment = Alignment.Center
+                     ) {
+                         Icon(editAvatarIcon, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.White)
+                     }
+                     Spacer(modifier = Modifier.height(10.dp))
+-                    Text("Avatar Symbol", color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
++                    Text("Avatar Symbol", color = RowexAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                 }
+             }
+ 
+@@ -1026,14 +1030,14 @@ private fun EditProfileField(
+         OutlinedTextField(
+             value = value,
+             onValueChange = onValueChange,
+-            placeholder = { Text(placeholder, color = Color(0xFF636366)) },
++            placeholder = { Text(placeholder, color = RowexMuted) },
+             singleLine = true,
+             shape = RoundedCornerShape(12.dp),
+             colors = OutlinedTextFieldDefaults.colors(
+-                focusedContainerColor = Color(0xFF1C1C1E),
+-                unfocusedContainerColor = Color(0xFF1C1C1E),
+-                focusedBorderColor = Color(0xFF0789F9),
+-                unfocusedBorderColor = Color(0xFF2C2C2E),
++                focusedContainerColor = RowexCardSurface,
++                unfocusedContainerColor = RowexCardSurface,
++                focusedBorderColor = RowexAccent,
++                unfocusedBorderColor = RowexBorder,
+                 focusedTextColor = Color.White,
+                 unfocusedTextColor = Color.White
+             ),
+@@ -1058,9 +1062,9 @@ private fun EditProfileSelectionRow(
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+         Text(label, color = Color.White, fontSize = 16.sp)
+-        Text(value, color = Color(0xFF0789F9), fontSize = 16.sp, fontWeight = FontWeight.Medium)
++        Text(value, color = RowexAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+     }
+-    HorizontalDivider(color = Color(0xFF1C1C1E), thickness = 1.dp)
++    HorizontalDivider(color = RowexCardSurface, thickness = 1.dp)
+ }
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+@@ -1075,10 +1079,10 @@ private fun SelectUnitsScreen(
+     var bodyUnit by remember { mutableStateOf(profile.heightUnit) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Select Units", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -1096,11 +1100,11 @@ private fun SelectUnitsScreen(
+                                 )
+                             )
+                         },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+-                        shape = RoundedCornerShape(18.dp),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                        shape = RoundedCornerShape(20.dp),
+                         modifier = Modifier.padding(end = 12.dp)
+                     ) {
+-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text("Save", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+                 }
+             )
+@@ -1151,10 +1155,10 @@ private fun GoalSelectionScreen(
+     var selectedGoal by remember { mutableStateOf(profile.topGoal.ifBlank { "Build Muscle" }) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Select Fitness Goal", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -1164,11 +1168,11 @@ private fun GoalSelectionScreen(
+                 actions = {
+                     Button(
+                         onClick = { onSave(profile.copy(topGoal = selectedGoal)) },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+-                        shape = RoundedCornerShape(18.dp),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                        shape = RoundedCornerShape(20.dp),
+                         modifier = Modifier.padding(end = 12.dp)
+                     ) {
+-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text("Save", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+                 }
+             )
+@@ -1189,10 +1193,10 @@ private fun GoalSelectionScreen(
+                 Surface(
+                     onClick = { selectedGoal = goal },
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     border = androidx.compose.foundation.BorderStroke(
+                         width = if (isSelected) 2.dp else 1.dp,
+-                        color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E)
++                        color = if (isSelected) RowexAccent else RowexBorder
+                     ),
+                     modifier = Modifier.fillMaxWidth().height(64.dp)
+                 ) {
+@@ -1206,7 +1210,7 @@ private fun GoalSelectionScreen(
+                             selected = isSelected,
+                             onClick = null,
+                             colors = androidx.compose.material3.RadioButtonDefaults.colors(
+-                                selectedColor = Color(0xFF0789F9),
++                                selectedColor = RowexAccent,
+                                 unselectedColor = Color(0xFF48484A)
+                             )
+                         )
+@@ -1229,10 +1233,10 @@ private fun NotificationsSettingsScreen(
+     var workoutNotif by remember { mutableStateOf(profile.workoutNotification) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -1250,11 +1254,11 @@ private fun NotificationsSettingsScreen(
+                                 )
+                             )
+                         },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+-                        shape = RoundedCornerShape(18.dp),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                        shape = RoundedCornerShape(20.dp),
+                         modifier = Modifier.padding(end = 12.dp)
+                     ) {
+-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text("Save", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+                 }
+             )
+@@ -1274,7 +1278,7 @@ private fun NotificationsSettingsScreen(
+                 onCheckedChange = { masterNotif = it }
+             )
+ 
+-            HorizontalDivider(color = Color(0xFF1C1C1E))
++            HorizontalDivider(color = RowexCardSurface)
+ 
+             NotificationToggleRow(
+                 title = "Rest Timer Notification",
+@@ -1311,7 +1315,7 @@ private fun NotificationToggleRow(
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+         Column(modifier = Modifier.weight(1f)) {
+-            Text(title, color = if (enabled) Color.White else Color(0xFF636366), fontSize = 16.sp, fontWeight = FontWeight.Medium)
++            Text(title, color = if (enabled) Color.White else RowexMuted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+             Spacer(modifier = Modifier.height(2.dp))
+             Text(subtitle, color = Color(0xFF8E8E93), fontSize = 13.sp)
+         }
+@@ -1335,10 +1339,10 @@ private fun ThemeSelectionScreen(
+     var selectedTheme by remember { mutableStateOf(profile.themeMode.ifBlank { "Dark" }) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Theme", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -1348,11 +1352,11 @@ private fun ThemeSelectionScreen(
+                 actions = {
+                     Button(
+                         onClick = { onSave(profile.copy(themeMode = selectedTheme)) },
+-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0789F9)),
+-                        shape = RoundedCornerShape(18.dp),
++                        colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
++                        shape = RoundedCornerShape(20.dp),
+                         modifier = Modifier.padding(end = 12.dp)
+                     ) {
+-                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
++                        Text("Save", color = RowexOnAccent, fontWeight = FontWeight.Bold)
+                     }
+                 }
+             )
+@@ -1370,10 +1374,10 @@ private fun ThemeSelectionScreen(
+                 Surface(
+                     onClick = { selectedTheme = mode },
+                     shape = RoundedCornerShape(16.dp),
+-                    color = Color(0xFF1C1C1E),
++                    color = RowexCardSurface,
+                     border = androidx.compose.foundation.BorderStroke(
+                         width = if (isSelected) 2.dp else 1.dp,
+-                        color = if (isSelected) Color(0xFF0789F9) else Color(0xFF2C2C2E)
++                        color = if (isSelected) RowexAccent else RowexBorder
+                     ),
+                     modifier = Modifier.fillMaxWidth().height(64.dp)
+                 ) {
+@@ -1387,7 +1391,7 @@ private fun ThemeSelectionScreen(
+                             selected = isSelected,
+                             onClick = null,
+                             colors = androidx.compose.material3.RadioButtonDefaults.colors(
+-                                selectedColor = Color(0xFF0789F9),
++                                selectedColor = RowexAccent,
+                                 unselectedColor = Color(0xFF48484A)
+                             )
+                         )
+@@ -1404,10 +1408,10 @@ private fun ExportImportDataScreen(onDismiss: () -> Unit) {
+     var statusMessage by remember { mutableStateOf<String?>(null) }
+ 
+     Scaffold(
+-        containerColor = Color(0xFF000000),
++        containerColor = RowexBg,
+         topBar = {
+             TopAppBar(
+-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF000000)),
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = RowexBg),
+                 title = { Text("Export & Import Data", color = Color.White, fontWeight = FontWeight.Bold) },
+                 navigationIcon = {
+                     IconButton(onClick = onDismiss) {
+@@ -1429,9 +1433,9 @@ private fun ExportImportDataScreen(onDismiss: () -> Unit) {
+             Button(
+                 onClick = { statusMessage = "Data successfully exported to local storage." },
+                 modifier = Modifier.fillMaxWidth().height(52.dp),
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E))
++                colors = ButtonDefaults.buttonColors(containerColor = RowexCardSurface)
+             ) {
+-                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = Color(0xFF0789F9))
++                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = RowexAccent)
+                 Spacer(modifier = Modifier.width(8.dp))
+                 Text("Export Backup JSON", color = Color.White, fontWeight = FontWeight.SemiBold)
+             }
+@@ -1439,9 +1443,9 @@ private fun ExportImportDataScreen(onDismiss: () -> Unit) {
+             Button(
+                 onClick = { statusMessage = "No backup file selected." },
+                 modifier = Modifier.fillMaxWidth().height(52.dp),
+-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1C1C1E))
++                colors = ButtonDefaults.buttonColors(containerColor = RowexCardSurface)
+             ) {
+-                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = Color(0xFF0789F9))
++                Icon(Icons.Default.SaveAlt, contentDescription = null, tint = RowexAccent)
+                 Spacer(modifier = Modifier.width(8.dp))
+                 Text("Import Backup JSON", color = Color.White, fontWeight = FontWeight.SemiBold)
+             }
+@@ -1462,52 +1466,13 @@ private fun UnitSegmentSection(
+     selected: String,
+     onSelected: (String) -> Unit
+ ) {
+-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+         Text(title, color = Color(0xFF8E8E93), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+-        Row(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .height(56.dp)
+-                .clip(RoundedCornerShape(16.dp))
+-                .background(Color(0xFF1C1C1E))
+-                .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(16.dp))
+-                .padding(4.dp),
+-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+-        ) {
+-            Box(
+-                modifier = Modifier
+-                    .weight(1f)
+-                    .fillMaxHeight()
+-                    .clip(RoundedCornerShape(12.dp))
+-                    .background(if (selected == option1) Color(0xFF0789F9) else Color.Transparent)
+-                    .clickable { onSelected(option1) },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = option1,
+-                    color = Color.White,
+-                    fontSize = 16.sp,
+-                    fontWeight = FontWeight.SemiBold
+-                )
+-            }
+-
+-            Box(
+-                modifier = Modifier
+-                    .weight(1f)
+-                    .fillMaxHeight()
+-                    .clip(RoundedCornerShape(12.dp))
+-                    .background(if (selected == option2) Color(0xFF0789F9) else Color.Transparent)
+-                    .clickable { onSelected(option2) },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = option2,
+-                    color = Color.White,
+-                    fontSize = 16.sp,
+-                    fontWeight = FontWeight.SemiBold
+-                )
+-            }
+-        }
++        LimeSegmentedSwitch(
++            options = listOf(option1, option2),
++            selectedIndex = listOf(option1, option2).indexOf(selected),
++            onSelected = { onSelected(if (it == 0) option1 else option2) }
++        )
+     }
+ }
+ 
+@@ -1545,12 +1510,18 @@ private fun PerformanceBarChart(
+         labels
+     }
+ 
++    val grow = remember { Animatable(0f) }
++    LaunchedEffect(selectedMetric) {
++        grow.snapTo(0f)
++        grow.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
++    }
++
+     Box(modifier = modifier) {
+         Canvas(modifier = Modifier.fillMaxSize()) {
+             val width = size.width
+             val height = size.height
+ 
+-            val gridColor = Color(0xFF2C2C2E)
++            val gridColor = RowexBorder
+             val strokeWidth = 1.dp.toPx()
+             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+ 
+@@ -1576,10 +1547,11 @@ private fun PerformanceBarChart(
+             }
+             val barBottomY = height - 24.dp.toPx()
+ 
++            val barHeight = (barBottomY - barTopY) * grow.value
+             drawRect(
+-                color = Color(0xFF0789F9),
+-                topLeft = Offset(barLeftX, barTopY),
+-                size = androidx.compose.ui.geometry.Size(barWidth, barBottomY - barTopY)
++                color = RowexAccent,
++                topLeft = Offset(barLeftX, barBottomY - barHeight),
++                size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+             )
+         }
+ 
+@@ -1603,7 +1575,7 @@ private fun PerformanceBarChart(
+                 modifier = Modifier.fillMaxWidth(),
+                 horizontalArrangement = Arrangement.SpaceBetween
+             ) {
+-                Text(topYLabel, fontSize = 11.sp, color = Color(0xFF636366))
++                Text(topYLabel, fontSize = 11.sp, color = RowexMuted)
+             }
+ 
+             if (midYLabel.isNotEmpty()) {
+@@ -1611,7 +1583,7 @@ private fun PerformanceBarChart(
+                     modifier = Modifier.fillMaxWidth(),
+                     horizontalArrangement = Arrangement.SpaceBetween
+                 ) {
+-                    Text(midYLabel, fontSize = 11.sp, color = Color(0xFF636366))
++                    Text(midYLabel, fontSize = 11.sp, color = RowexMuted)
+                 }
+             }
+ 
+@@ -1619,7 +1591,7 @@ private fun PerformanceBarChart(
+                 modifier = Modifier.fillMaxWidth(),
+                 horizontalArrangement = Arrangement.SpaceBetween
+             ) {
+-                Text(bottomYLabel, fontSize = 11.sp, color = Color(0xFF636366))
++                Text(bottomYLabel, fontSize = 11.sp, color = RowexMuted)
+             }
+ 
+             Row(
+@@ -1629,7 +1601,7 @@ private fun PerformanceBarChart(
+                 horizontalArrangement = Arrangement.SpaceBetween
+             ) {
+                 dynamicDateLabels.forEach { date ->
+-                    Text(date, fontSize = 10.sp, color = Color(0xFF636366))
++                    Text(date, fontSize = 10.sp, color = RowexMuted)
+                 }
+             }
+         }
+@@ -1647,8 +1619,8 @@ private fun ProfileDashboardTile(
+         onClick = onClick,
+         modifier = modifier.height(64.dp),
+         shape = RoundedCornerShape(16.dp),
+-        color = Color(0xFF1C1C1E),
+-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2C2E))
++        color = RowexCardSurface,
++        border = androidx.compose.foundation.BorderStroke(1.dp, RowexBorder)
+     ) {
+         Row(
+             modifier = Modifier.padding(horizontal = 16.dp),
+diff --git a/app/src/main/java/com/example/rowex/ui/progress/ProgressScreen.kt b/app/src/main/java/com/example/rowex/ui/progress/ProgressScreen.kt
+index 9c7e26b..b3521e8 100644
+--- a/app/src/main/java/com/example/rowex/ui/progress/ProgressScreen.kt
++++ b/app/src/main/java/com/example/rowex/ui/progress/ProgressScreen.kt
+@@ -1,5 +1,8 @@
+ package com.example.rowex.ui.progress
+ 
++import com.example.rowex.ui.theme.RowexBorder
++import com.example.rowex.ui.theme.RowexCardSurface
++import com.example.rowex.ui.theme.RowexAccent
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -248,10 +251,10 @@ fun ProgressScreen(
+                     color = Color(0xFF8E8E93)
+                 )
+             },
+-            containerColor = Color(0xFF1C1C1E),
++            containerColor = RowexCardSurface,
+             confirmButton = {
+                 TextButton(onClick = { showFormulaDialog = false }) {
+-                    Text("Got it", color = Color(0xFF0789F9))
++                    Text("Got it", color = RowexAccent)
+                 }
+             }
+         )
+@@ -326,7 +329,7 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
+                     .fillMaxWidth()
+                     .height(5.dp),
+                 color = MaterialTheme.colorScheme.primary,
+-                trackColor = Color(0xFF2C2C2E)
++                trackColor = RowexBorder
+             )
+         }
+     }
+diff --git a/app/src/main/java/com/example/rowex/ui/theme/Color.kt b/app/src/main/java/com/example/rowex/ui/theme/Color.kt
+index 99e86ae..8cfc1f0 100644
+--- a/app/src/main/java/com/example/rowex/ui/theme/Color.kt
++++ b/app/src/main/java/com/example/rowex/ui/theme/Color.kt
+@@ -34,22 +34,22 @@ val LightOnError = Color(0xFFFFFFFF)
+ val LightErrorContainer = Color(0xFFFEE2E2)
+ val LightOnErrorContainer = Color(0xFF690005)
+ 
+-// Dark Theme Tokens — Athletic Obsidian Lab with Single Hero Accent (#0A84FF)
+-val DarkBackground = Color(0xFF000000)
+-val DarkSurface = Color(0xFF1C1C1E)
+-val DarkSurfaceVariant = Color(0xFF252527)
+-val DarkSurfaceContainerLow = Color(0xFF111113)
+-val DarkSurfaceContainerHigh = Color(0xFF29292B)
++// Dark Theme Tokens — Athletic Obsidian Lab with Single Hero Accent (Electric Lime)
++val DarkBackground = Color(0xFF111111)
++val DarkSurface = Color(0xFF1A1A1A)
++val DarkSurfaceVariant = Color(0xFF242424)
++val DarkSurfaceContainerLow = Color(0xFF161616)
++val DarkSurfaceContainerHigh = Color(0xFF242424)
+ val DarkOnBackground = Color(0xFFFFFFFF)
+ val DarkOnSurface = Color(0xFFFFFFFF)
+-val DarkOnSurfaceVariant = Color(0xFF929297)
+-val DarkOutline = Color(0xFF3A3A3C)
+-val DarkOutlineVariant = Color(0xFF29292B)
++val DarkOnSurfaceVariant = Color(0xFF8E8E93)
++val DarkOutline = Color(0xFF3A3A3A)
++val DarkOutlineVariant = Color(0xFF2C2C2C)
+ 
+-val DarkPrimary = Color(0xFF0A84FF)
+-val DarkOnPrimary = Color(0xFFFFFFFF)
+-val DarkPrimaryContainer = Color(0xFF07284A)
+-val DarkOnPrimaryContainer = Color(0xFFD1E8FF)
++val DarkPrimary = Color(0xFFD8FF9C)
++val DarkOnPrimary = Color(0xFF111111)
++val DarkPrimaryContainer = Color(0xFF26301A)
++val DarkOnPrimaryContainer = Color(0xFFE9FFC7)
+ 
+ val DarkSecondary = Color(0xFF38BDF8)
+ val DarkOnSecondary = Color(0xFF002B40)
+@@ -65,3 +65,11 @@ val DarkError = Color(0xFFF87171)
+ val DarkOnError = Color(0xFF450A0A)
+ val DarkErrorContainer = Color(0xFF7F1D1D)
+ val DarkOnErrorContainer = Color(0xFFFECACA)
++
++// Constants for screens that paint dark surfaces directly
++val RowexAccent = Color(0xFFD8FF9C)
++val RowexOnAccent = Color(0xFF111111)
++val RowexBg = Color(0xFF111111)
++val RowexCardSurface = Color(0xFF1A1A1A)
++val RowexBorder = Color(0xFF2C2C2C)
++val RowexMuted = Color(0xFF8E8E93)
+diff --git a/app/src/main/java/com/example/rowex/ui/theme/Shape.kt b/app/src/main/java/com/example/rowex/ui/theme/Shape.kt
+index b67fe8c..c77af9a 100644
+--- a/app/src/main/java/com/example/rowex/ui/theme/Shape.kt
++++ b/app/src/main/java/com/example/rowex/ui/theme/Shape.kt
+@@ -8,11 +8,11 @@ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ 
+ val RowexShapes = Shapes(
+-    extraSmall = RoundedCornerShape(4.dp),
+-    small = RoundedCornerShape(7.dp),
+-    medium = RoundedCornerShape(10.dp),
+-    large = RoundedCornerShape(14.dp),
+-    extraLarge = RoundedCornerShape(22.dp)
++    extraSmall = RoundedCornerShape(8.dp),
++    small = RoundedCornerShape(12.dp),
++    medium = RoundedCornerShape(16.dp),
++    large = RoundedCornerShape(20.dp),
++    extraLarge = RoundedCornerShape(24.dp)
+ )
+ 
+ @Immutable
