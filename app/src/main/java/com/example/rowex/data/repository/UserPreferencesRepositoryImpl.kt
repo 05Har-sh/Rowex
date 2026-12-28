@@ -27,6 +27,7 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     private object PreferencesKeys {
         val IS_ONBOARDING_COMPLETED = booleanPreferencesKey("is_onboarding_completed")
         val NAME = stringPreferencesKey("name")
+        val AGE = intPreferencesKey("age")
         val USERNAME = stringPreferencesKey("username")
         val BIO = stringPreferencesKey("bio")
         val LINK = stringPreferencesKey("link")
@@ -55,10 +56,12 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     override val userProfile: Flow<UserProfile> = context.dataStore.data
         .map { prefs ->
             val name = prefs[PreferencesKeys.NAME] ?: ""
+            val age = prefs[PreferencesKeys.AGE] ?: 0
             val username = prefs[PreferencesKeys.USERNAME] ?: ""
             UserProfile(
                 isOnboardingCompleted = prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] ?: false,
                 name = name,
+                age = age,
                 username = username,
                 bio = prefs[PreferencesKeys.BIO] ?: "",
                 link = prefs[PreferencesKeys.LINK] ?: "",
@@ -89,6 +92,7 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = profile.isOnboardingCompleted
             prefs[PreferencesKeys.NAME] = profile.name
+            prefs[PreferencesKeys.AGE] = profile.age
             prefs[PreferencesKeys.USERNAME] = if (profile.username.isNotBlank()) profile.username else profile.name.lowercase().replace(" ", "") + "0012"
             prefs[PreferencesKeys.BIO] = profile.bio
             prefs[PreferencesKeys.LINK] = profile.link
@@ -132,7 +136,7 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     override suspend fun clearAllPreferences() {
         context.dataStore.edit { prefs ->
             prefs.clear()
-            prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = true
+            prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = false
         }
     }
 }

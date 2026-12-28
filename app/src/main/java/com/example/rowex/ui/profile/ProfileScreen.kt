@@ -147,7 +147,7 @@ fun ProfileScreen(
     var selectedBarIndex by remember { mutableIntStateOf(3) } // Default Wednesday
 
     val displayName = state.userProfile.name.ifBlank {
-        state.userProfile.username.ifBlank { "danny0012" }
+        state.userProfile.username.ifBlank { "Athlete" }
     }
 
     when (currentSubScreen) {
@@ -313,11 +313,29 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = displayName,
-                            fontSize = 20.sp,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        val age = state.userProfile.age
+                        if (age > 0) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "$age years old",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xB3FFFFFF)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Age not specified",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = RowexMuted
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             horizontalArrangement = Arrangement.Start,
                             modifier = Modifier.fillMaxWidth()
@@ -815,7 +833,7 @@ private fun SettingsMainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -927,11 +945,27 @@ private fun SettingsMainScreen(
                         subtitle = "100% offline — zero data leaves your device",
                         onClick = {}
                     )
-                    HorizontalDivider(color = RowexBorder)
-                    SettingsRow(
-                        title = "Rowex Version",
-                        subtitle = "v1.0.0 (Build 2026.2)",
-                        onClick = {}
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Rowex Version v1.0.0",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = RowexMuted
+                    )
+                    Text(
+                        text = "Designed and developed by Harsh Pardeshi",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = RowexMuted.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -1006,6 +1040,7 @@ private fun EditProfileScreen(
     onSave: (UserProfile) -> Unit
 ) {
     var name by remember { mutableStateOf(profile.name) }
+    var ageInput by remember { mutableStateOf(if (profile.age > 0) profile.age.toString() else "") }
     var weightInput by remember { mutableStateOf(profile.weightValue.toString()) }
 
     Scaffold(
@@ -1023,7 +1058,8 @@ private fun EditProfileScreen(
                     Button(
                         onClick = {
                             val w = weightInput.toDoubleOrNull() ?: profile.weightValue
-                            onSave(profile.copy(name = name, weightValue = w))
+                            val a = ageInput.toIntOrNull() ?: profile.age
+                            onSave(profile.copy(name = name, age = a, weightValue = w))
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
                         shape = RoundedCornerShape(50),
@@ -1069,6 +1105,23 @@ private fun EditProfileScreen(
                 onValueChange = { name = it },
                 label = { Text("Display Name", color = RowexMuted) },
                 shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = RowexSurface,
+                    unfocusedContainerColor = RowexSurface,
+                    focusedBorderColor = RowexAccent,
+                    unfocusedBorderColor = RowexBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = ageInput,
+                onValueChange = { ageInput = it },
+                label = { Text("Age", color = RowexMuted) },
+                shape = RoundedCornerShape(20.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = RowexSurface,
                     unfocusedContainerColor = RowexSurface,

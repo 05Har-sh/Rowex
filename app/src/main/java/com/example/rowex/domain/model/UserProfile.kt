@@ -3,6 +3,7 @@ package com.example.rowex.domain.model
 data class UserProfile(
     val isOnboardingCompleted: Boolean = false,
     val name: String = "",
+    val age: Int = 0,
     val username: String = "",
     val bio: String = "",
     val link: String = "",

@@ -361,6 +361,22 @@ fun GlassCard(
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
 
+    val liquidModifier = Modifier
+        .fillMaxWidth()
+        .drawBehind {
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0x1AFFFFFF),
+                        Color(0x05FFFFFF),
+                        Color.Transparent
+                    )
+                ),
+                size = size,
+                cornerRadius = CornerRadius(20.dp.toPx())
+            )
+        }
+
     if (onClick != null) {
         Surface(
             onClick = {
@@ -368,7 +384,7 @@ fun GlassCard(
                 onClick()
             },
             modifier = modifier
-                .fillMaxWidth()
+                .then(liquidModifier)
                 .pressScale(interactionSource),
             shape = shape,
             color = containerColor,
@@ -382,7 +398,7 @@ fun GlassCard(
         }
     } else {
         Surface(
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.then(liquidModifier),
             shape = shape,
             color = containerColor,
             border = BorderStroke(1.dp, borderColor)

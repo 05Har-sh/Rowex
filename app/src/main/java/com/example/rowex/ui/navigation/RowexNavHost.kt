@@ -5,16 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,6 +72,12 @@ import com.example.rowex.ui.profile.ProfileScreen
 import com.example.rowex.ui.profile.ProfileViewModel
 import com.example.rowex.ui.progress.ProgressScreen
 import com.example.rowex.ui.progress.ProgressViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -96,9 +94,12 @@ fun RowexNavHost(
     val activeSession = homeState.activeSession
     var sessionToDiscard by remember { mutableStateOf<WorkoutSession?>(null) }
 
+    val backdrop = rememberLayerBackdrop()
+
     val items = listOf(
         BottomNavItem.Home,
         BottomNavItem.Workouts,
+        BottomNavItem.History,
         BottomNavItem.Profile
     )
 
@@ -134,15 +135,20 @@ fun RowexNavHost(
             Screen.Workouts.route
         }
 
-        NavHost(
-            navController = navController,
-            startDestination = startDest,
-            modifier = Modifier.fillMaxSize(),
-            enterTransition = { fadeIn(animationSpec = tween(220)) },
-            exitTransition = { fadeOut(animationSpec = tween(180)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-            popExitTransition = { fadeOut(animationSpec = tween(180)) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
         ) {
+            NavHost(
+                navController = navController,
+                startDestination = startDest,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { fadeIn(animationSpec = tween(40)) },
+                exitTransition = { fadeOut(animationSpec = tween(40)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(40)) },
+                popExitTransition = { fadeOut(animationSpec = tween(40)) }
+            ) {
             composable(Screen.Onboarding.route) {
                 val onboardingViewModel: OnboardingViewModel = hiltViewModel()
                 OnboardingScreen(
@@ -281,6 +287,7 @@ fun RowexNavHost(
                 )
             }
         }
+    }
 
         // Floating Bottom Nav & Active Workout Bar
         if (showBottomBar) {
@@ -302,65 +309,38 @@ fun RowexNavHost(
                         },
                         onDiscard = {
                             sessionToDiscard = activeSession
-                        }
+                        },
+                        backdrop = backdrop
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF28292D),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1EFFFFFF)),
-                    shadowElevation = 12.dp,
-                    tonalElevation = 0.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp)
-                            .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceAround,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        items.forEach { item ->
-                            val selected = currentDestination?.hierarchy?.any {
-                                it.route == item.route
-                            } == true
+                val selectedIndex = items.indexOfFirst { item ->
+                    currentDestination?.hierarchy?.any { it.route == item.route } == true
+                }.coerceAtLeast(0)
 
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) Color.White else Color.Transparent)
-                                    .clickable { switchTab(item.route) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = item.iconResId),
-                                    contentDescription = item.title,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (selected) Color.Black else Color(0x99FFFFFF)
-                                )
-                            }
-                        }
-                    }
-                }
+                FloatingLiquidNavigationBar(
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelect = { index ->
+                        val item = items.getOrNull(index) ?: return@FloatingLiquidNavigationBar
+                        switchTab(item.route)
+                    },
+                    backdrop = backdrop
+                )
             }
         }
     }
 
     if (sessionToDiscard != null) {
-        val activeVm: ActiveWorkoutViewModel = hiltViewModel()
+        val target = sessionToDiscard!!
         RowexConfirmDialog(
             title = "Discard Workout?",
             message = "This will permanently remove this active workout session.",
             confirmLabel = "Discard",
             isDestructive = true,
             onConfirm = {
-                activeVm.discardWorkout()
+                homeViewModel.deleteSession(target.id)
                 sessionToDiscard = null
             },
             onDismiss = { sessionToDiscard = null }
@@ -372,7 +352,8 @@ fun RowexNavHost(
 private fun FloatingActiveWorkoutBar(
     session: WorkoutSession,
     onExpand: () -> Unit,
-    onDiscard: () -> Unit
+    onDiscard: () -> Unit,
+    backdrop: com.kyant.backdrop.Backdrop? = null
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session.id) {
@@ -390,7 +371,23 @@ private fun FloatingActiveWorkoutBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 6.dp)
-            .height(58.dp),
+            .height(58.dp)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(50) },
+                        effects = {
+                            blur(18f)
+                            lens(refractionHeight = 5f, refractionAmount = 8f)
+                        },
+                        highlight = { Highlight(width = 1.dp, alpha = 0.15f) },
+                        shadow = null
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         shape = RoundedCornerShape(50),
         color = Color(0xCC28292D),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x26FFFFFF))

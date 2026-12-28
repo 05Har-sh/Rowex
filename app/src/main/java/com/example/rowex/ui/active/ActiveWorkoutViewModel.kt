@@ -318,16 +318,6 @@ class ActiveWorkoutViewModel @Inject constructor(
             )
             sessionRepository.updateSet(updated)
             updateSetInState(updated)
-
-            if (markingComplete && !exercise.trackingType.name.startsWith("CARDIO")) {
-                val profile = userPreferencesRepository.userProfile.first()
-                if (profile.autoStartRestTimer) {
-                    val catalogEx = exerciseRepository.getExerciseById(exercise.exerciseId)
-                    val restSec = (catalogEx?.defaultRestSec?.takeIf { it > 0 } ?: profile.defaultRestSeconds)
-                        .coerceAtLeast(15)
-                    timerManager.startRestTimer(exercise.exerciseName, restSec)
-                }
-            }
         }
     }
 

@@ -1898,21 +1898,21 @@ private fun WorkoutCompleteScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     shape = RoundedCornerShape(28.dp),
-                    color = RowexAccent,
-                    border = BorderStroke(1.dp, RowexAccent)
+                    color = RowexSurface,
+                    border = BorderStroke(1.dp, RowexBorder)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent, textAlign = TextAlign.Center)
+                        Text(session.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(30.dp))
                         SummaryMetric(duration, "Duration")
                         SummaryMetric("${formatWeight(kgToDisplayWeight(volumeKg, weightUnit))} $weightUnit", "Volume")
                         SummaryMetric("$completedSets", "Sets")
                         Spacer(Modifier.height(38.dp))
-                        Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                        Text("ROWEX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexAccent)
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -1933,8 +1933,8 @@ private fun WorkoutCompleteScreen(
 @Composable
 private fun SummaryMetric(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RowexOnAccent)
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = RowexOnAccent.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = RowexMuted)
     }
 }
 

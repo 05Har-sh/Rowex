@@ -50,8 +50,8 @@ class ProfileViewModel @Inject constructor(
     }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ProfileUiState(isLoading = true)
+            started = SharingStarted.Eagerly,
+            initialValue = ProfileUiState(isLoading = false)
         )
 
     fun logBodyWeight(weightKg: Double) {
