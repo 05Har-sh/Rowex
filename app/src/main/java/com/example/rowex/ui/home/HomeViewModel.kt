@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 import java.util.Calendar
@@ -32,7 +33,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     planRepository: WorkoutPlanRepository,
-    sessionRepository: WorkoutSessionRepository,
+    private val sessionRepository: WorkoutSessionRepository,
     userPreferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -110,5 +111,11 @@ class HomeViewModel @Inject constructor(
         }
 
         return streak
+    }
+
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            sessionRepository.deleteSession(sessionId)
+        }
     }
 }
