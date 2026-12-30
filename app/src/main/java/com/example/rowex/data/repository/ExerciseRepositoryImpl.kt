@@ -40,6 +40,10 @@ class ExerciseRepositoryImpl @Inject constructor(
         exerciseDao.updateFavoriteStatus(exerciseId, isFavorite)
     }
 
+    override suspend fun insertExercise(exercise: ExerciseEntity) {
+        exerciseDao.insertExercise(exercise)
+    }
+
     private fun ExerciseEntity.toDomain(): Exercise {
         val priMusclesList = if (primaryMuscles.isBlank()) emptyList() else primaryMuscles.split(",").map { it.trim() }
         val secondaryList = if (secondaryMuscles.isBlank()) emptyList() else secondaryMuscles.split(",").mapNotNull {

@@ -1,3 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Rowex</string>
+
+    <!-- Builder Header -->
+    <string name="builder_title_new">New Exercise</string>
+    <string name="builder_title_edit">Edit Exercise</string>
+    <string name="builder_subtitle">Custom builder</string>
+    <string name="builder_subtitle_edit">Editing library item</string>
+    <string name="cd_close_builder">Close builder</string>
+    <string name="cd_reset_form">Reset form</string>
+    <string name="cd_open_library">Open exercise library</string>
+
+    <!-- Exercise Name -->
+    <string name="section_exercise_name">Exercise name</string>
+    <string name="label_required">Required</string>
+    <string name="placeholder_exercise_name">e.g., Incline Dumbbell Curl</string>
+    <string name="error_exercise_name_required">Enter an exercise name to save</string>
+    <string name="untitled_exercise">Untitled Exercise</string>
+
+    <!-- Exercise Type -->
+    <string name="section_exercise_type">Exercise type</string>
+    <string name="subtitle_exercise_type">Sets default tracking</string>
+    <string name="type_weighted">Weighted</string>
+    <string name="type_weighted_badge">Weight + reps</string>
+    <string name="type_weighted_examples">Bench press, curls</string>
+    <string name="type_bodyweight">Bodyweight</string>
+    <string name="type_bodyweight_badge">Reps / +weight</string>
+    <string name="type_bodyweight_examples">Push-ups, pull-ups</string>
+    <string name="type_timed">Timed</string>
+    <string name="type_timed_badge">Duration</string>
+    <string name="type_timed_examples">Plank, wall sit</string>
+    <string name="type_distance">Distance</string>
+    <string name="type_distance_badge">Dist + time</string>
+    <string name="type_distance_examples">Running, cycling</string>
+    <string name="type_assisted">Assisted</string>
+    <string name="type_assisted_badge">Reps + assist</string>
+    <string name="type_assisted_examples">Assisted pull-ups</string>
+    <string name="type_other">Other</string>
+    <string name="type_other_badge">User-defined</string>
+    <string name="type_other_examples">Custom metrics</string>
+
+    <!-- Tracking Metrics -->
+    <string name="section_tracking_metrics">Tracking metrics</string>
+    <string name="subtitle_tracking_metrics">Auto-matched to type, customize anytime</string>
+    <string name="badge_active_count">%1$d active</string>
+    <string name="label_bw_load_option">Bodyweight load option</string>
+    <string name="bw_mode_pure">Reps only</string>
+    <string name="bw_mode_added">+ Weight</string>
+    <string name="bw_mode_assisted">− Assist</string>
+    <string name="metric_weight">Weight</string>
+    <string name="metric_additional_weight">Additional weight</string>
+    <string name="metric_reps">Reps</string>
+    <string name="metric_duration">Duration</string>
+    <string name="metric_distance">Distance</string>
+    <string name="metric_assistance">Assistance</string>
+    <string name="placeholder_custom_metric">Custom metric (e.g., Watts, RPE)</string>
+    <string name="action_add">Add</string>
+    <string name="label_workout_log_preview">Workout log preview</string>
+    <string name="label_select_one_metric">Select at least 1 metric</string>
+    <string name="cd_remove_custom_metric">Remove custom metric %1$s</string>
+
+    <!-- Muscle Groups -->
+    <string name="section_muscle_groups">Muscle groups</string>
+    <string name="subtitle_muscle_groups">Pick primary target; secondary is optional</string>
+    <string name="muscle_mode_primary">Primary</string>
+    <string name="muscle_mode_secondary">Secondary</string>
+    <string name="muscle_chest">Chest</string>
+    <string name="muscle_back">Back</string>
+    <string name="muscle_shoulders">Shoulders</string>
+    <string name="muscle_arms">Arms</string>
+    <string name="muscle_core">Core</string>
+    <string name="muscle_legs">Legs</string>
+    <string name="muscle_all_chest">All chest</string>
+    <string name="muscle_all_back">All back</string>
+    <string name="muscle_all_shoulders">All delts</string>
+    <string name="muscle_all_arms">All arms</string>
+    <string name="muscle_all_core">All core</string>
+    <string name="muscle_all_legs">All legs</string>
+    <string name="label_refine_subgroups">Optional: refine specific muscles</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_show">Show</string>
+
+    <!-- Equipment -->
+    <string name="section_equipment">Equipment</string>
+    <string name="subtitle_equipment">Select one or add custom</string>
+    <string name="action_custom">Custom</string>
+    <string name="placeholder_custom_equipment">e.g., Dip belt, Sled, Rings</string>
+
+    <!-- Training Options -->
+    <string name="section_training_options">Training options</string>
+    <string name="label_unilateral">Unilateral exercise</string>
+    <string name="subtitle_unilateral">Log left &amp; right sides separately</string>
+    <string name="cd_toggle_unilateral">Toggle unilateral exercise</string>
+
+    <!-- Bottom Save Bar & Toast -->
+    <string name="action_save">Save</string>
+    <string name="action_update">Update</string>
+    <string name="toast_exercise_saved">Exercise saved to library</string>
+    <string name="toast_exercise_updated">Exercise updated</string>
+    <string name="toast_exercise_deleted">Exercise removed</string>
+    <string name="summary_no_metrics">No metrics</string>
+    <string name="summary_no_muscle">No muscle</string>
 </resources>

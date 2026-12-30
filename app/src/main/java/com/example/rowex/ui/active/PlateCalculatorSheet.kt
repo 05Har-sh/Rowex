@@ -27,6 +27,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.glassHighlight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +123,7 @@ fun PlateCalculatorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = RowexSurface,
+        containerColor = GlassTokens.Overlay.containerColor,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(

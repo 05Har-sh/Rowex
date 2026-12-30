@@ -1,5 +1,6 @@
 package com.example.rowex.ui.exercises
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rowex.domain.model.Exercise
 import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexCard
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.glassHighlight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +52,8 @@ fun ExerciseDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1C1C1E)
+        containerColor = GlassTokens.Overlay.containerColor,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier

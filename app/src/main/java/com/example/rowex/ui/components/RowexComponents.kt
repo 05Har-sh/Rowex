@@ -28,6 +28,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import com.example.rowex.ui.theme.GlassStyle
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.GlassSurface
+import com.example.rowex.ui.theme.glassHighlight
+import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -352,63 +357,32 @@ fun StripedActivityChart(
 fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    glassStyle: GlassStyle = GlassTokens.Standard,
     containerColor: Color = RowexSurface,
     borderColor: Color = RowexBorder,
     shape: Shape = RoundedCornerShape(20.dp),
     contentPadding: PaddingValues = PaddingValues(20.dp),
+    backdrop: Backdrop? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val view = LocalView.current
-    val interactionSource = remember { MutableInteractionSource() }
-
-    val liquidModifier = Modifier
-        .fillMaxWidth()
-        .drawBehind {
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0x1AFFFFFF),
-                        Color(0x05FFFFFF),
-                        Color.Transparent
-                    )
-                ),
-                size = size,
-                cornerRadius = CornerRadius(20.dp.toPx())
-            )
-        }
-
-    if (onClick != null) {
-        Surface(
-            onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onClick()
-            },
-            modifier = modifier
-                .then(liquidModifier)
-                .pressScale(interactionSource),
-            shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            interactionSource = interactionSource
-        ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                content = content
-            )
-        }
-    } else {
-        Surface(
-            modifier = modifier.then(liquidModifier),
-            shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor)
-        ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                content = content
-            )
-        }
+    val effectiveStyle = remember(glassStyle, containerColor, borderColor) {
+        val finalContainer = if (containerColor != RowexSurface) containerColor else glassStyle.containerColor
+        val finalBorder = if (borderColor != RowexBorder) borderColor else glassStyle.borderColor
+        glassStyle.copy(
+            containerColor = finalContainer,
+            borderColor = finalBorder
+        )
     }
+
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        glassStyle = effectiveStyle,
+        shape = shape,
+        onClick = onClick,
+        backdrop = backdrop,
+        contentPadding = contentPadding,
+        content = content
+    )
 }
 
 @Composable
@@ -683,7 +657,8 @@ fun RowexConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title, color = Color.White, fontWeight = FontWeight.Bold) },
         text = { Text(text = message, color = RowexMuted) },
-        containerColor = RowexSurface,
+        containerColor = GlassTokens.Overlay.containerColor,
+        shape = RoundedCornerShape(24.dp),
         confirmButton = {
             Button(
                 onClick = onConfirm,

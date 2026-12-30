@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -14,14 +15,31 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
@@ -31,13 +49,46 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NoteAdd
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,9 +105,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -76,12 +132,13 @@ import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.formatElapsedTimer
 import com.example.rowex.ui.components.formatWeight
 import com.example.rowex.ui.theme.RowexAccent
+import com.example.rowex.ui.theme.RowexApricot
 import com.example.rowex.ui.theme.RowexBorder
+import com.example.rowex.ui.theme.RowexField
 import com.example.rowex.ui.theme.RowexMuted
-import com.example.rowex.ui.theme.RowexNumericTextStyles
 import com.example.rowex.ui.theme.RowexOnAccent
+import com.example.rowex.ui.theme.RowexOnApricot
 import com.example.rowex.ui.theme.RowexSurface
-import com.example.rowex.ui.theme.RowexThemeTokens
 import com.example.rowex.ui.utils.displayDistanceToMeters
 import com.example.rowex.ui.utils.displayWeightToKg
 import com.example.rowex.ui.utils.distanceShortLabel
@@ -89,12 +146,13 @@ import com.example.rowex.ui.utils.formatDurationTimer
 import com.example.rowex.ui.utils.generateSmartWorkoutName
 import com.example.rowex.ui.utils.kgToDisplayWeight
 import com.example.rowex.ui.utils.metersToDisplayDistance
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.floor
 
 private val CompletedLimeBg = Color(0x33D8FF9C)
 private val CompletedLimeBadge = Color(0xFFD8FF9C)
@@ -131,6 +189,7 @@ fun ActiveWorkoutScreen(
     var showRestTimerSheet by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showEmptyWorkoutDialog by remember { mutableStateOf(false) }
+    var showUnfinishedSetsSheet by remember { mutableStateOf(false) }
     var showPlateCalculator by remember { mutableStateOf(false) }
     var plateCalcTargetKg by remember { mutableDoubleStateOf(60.0) }
     var exerciseToDelete by remember { mutableStateOf<WorkoutExercise?>(null) }
@@ -200,11 +259,32 @@ fun ActiveWorkoutScreen(
         }
     }
 
+    val emptySetsCount = session?.exercises?.sumOf { ex ->
+        val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        ex.sets.count { set ->
+            !set.hasEntryData(ex.trackingType) &&
+                !(isCardioOrDur && activeCardioSecs > 0 && set.id == ex.sets.firstOrNull()?.id)
+        }
+    } ?: 0
+
+    val emptyExercisesCount = session?.exercises?.count { ex ->
+        val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        ex.sets.isEmpty() || (
+            ex.sets.none { it.hasEntryData(ex.trackingType) } &&
+                !(isCardioOrDur && activeCardioSecs > 0)
+            )
+    } ?: 0
+
     fun handleAttemptFinish() {
         if (session == null) return
         if (session.exercises.isEmpty() || validCompletedSetsCount == 0) {
             triggerHaptic(HapticFeedbackConstants.REJECT)
             showEmptyWorkoutDialog = true
+        } else if (emptySetsCount > 0 || emptyExercisesCount > 0) {
+            triggerHaptic(HapticFeedbackConstants.CLOCK_TICK)
+            showUnfinishedSetsSheet = true
         } else {
             triggerHaptic(HapticFeedbackConstants.CLOCK_TICK)
             showSaveScreen = true
@@ -445,29 +525,80 @@ fun ActiveWorkoutScreen(
                 message = "Preparing workout session…"
             )
         } else {
-            var itemsList by remember(session.exercises) { mutableStateOf(session.exercises) }
+            var itemsList by remember { mutableStateOf(session.exercises) }
+            LaunchedEffect(session.exercises) {
+                val currentIds = itemsList.map { it.id }.toSet()
+                val newIds = session.exercises.map { it.id }.toSet()
+                if (currentIds != newIds) {
+                    itemsList = session.exercises
+                } else {
+                    itemsList = itemsList.mapNotNull { item -> session.exercises.find { it.id == item.id } }
+                }
+            }
+            val listState = rememberLazyListState()
+            val coroutineScope = rememberCoroutineScope()
+            var settleJob by remember { mutableStateOf<Job?>(null) }
+
             var draggingId by remember { mutableStateOf<String?>(null) }
+            var settlingDraggedId by remember { mutableStateOf<String?>(null) }
             var dragAbsoluteOffsetY by remember { mutableFloatStateOf(0f) }
             var initialItemIndex by remember { mutableIntStateOf(-1) }
 
-            val estimatedSlotHeightPx = 650f
+            val dropOffsets = remember { mutableStateMapOf<String, Float>() }
+            val dropProgress = remember { mutableFloatStateOf(1f) }
+            val itemHeights = remember { mutableStateMapOf<String, Int>() }
+            val liveVisualOffsets = remember { mutableMapOf<String, Float>() }
 
-            val targetIndex = remember(draggingId, dragAbsoluteOffsetY, initialItemIndex, itemsList.size) {
-                if (draggingId == null || initialItemIndex == -1) -1
-                else {
-                    val rawShift = dragAbsoluteOffsetY / estimatedSlotHeightPx
-                    val direction = if (rawShift >= 0) 1 else -1
-                    val magnitude = abs(rawShift)
-                    val slotsShifted = if (magnitude >= 0.55f) {
-                        (1 + floor(magnitude - 0.55f)).toInt() * direction
-                    } else {
-                        0
+            val density = LocalDensity.current
+            val itemSpacingPx = remember(density) { with(density) { 16.dp.toPx() } }
+            val estimatedSlotHeightPx = remember(density) { with(density) { 300.dp.toPx() } }
+
+            fun getItemHeightPx(id: String): Float {
+                val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }
+                if (visible != null) return visible.size.toFloat()
+                return itemHeights[id]?.toFloat() ?: estimatedSlotHeightPx
+            }
+
+            val draggedStepPx = remember(draggingId, itemSpacingPx, estimatedSlotHeightPx) {
+                val id = draggingId
+                if (id == null) 0f else getItemHeightPx(id) + itemSpacingPx
+            }
+
+            val targetIndex = remember(draggingId, dragAbsoluteOffsetY, initialItemIndex, itemsList, itemSpacingPx, estimatedSlotHeightPx) {
+                if (draggingId == null || initialItemIndex == -1 || initialItemIndex !in itemsList.indices) -1
+                else if (dragAbsoluteOffsetY > 0f) {
+                    var bestIdx = initialItemIndex
+                    var cumulativeOffset = 0f
+                    for (idx in (initialItemIndex + 1) until itemsList.size) {
+                        val step = getItemHeightPx(itemsList[idx].id) + itemSpacingPx
+                        if (dragAbsoluteOffsetY > cumulativeOffset + step / 2f) {
+                            bestIdx = idx
+                            cumulativeOffset += step
+                        } else {
+                            break
+                        }
                     }
-                    (initialItemIndex + slotsShifted).coerceIn(0, itemsList.size - 1)
+                    bestIdx
+                } else if (dragAbsoluteOffsetY < 0f) {
+                    var bestIdx = initialItemIndex
+                    var cumulativeOffset = 0f
+                    for (idx in (initialItemIndex - 1) downTo 0) {
+                        val step = getItemHeightPx(itemsList[idx].id) + itemSpacingPx
+                        if (dragAbsoluteOffsetY < cumulativeOffset - step / 2f) {
+                            bestIdx = idx
+                            cumulativeOffset -= step
+                        } else {
+                            break
+                        }
+                    }
+                    bestIdx
+                } else {
+                    initialItemIndex
                 }
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -523,23 +654,38 @@ fun ActiveWorkoutScreen(
 
                 items(itemsList, key = { it.id }) { exercise ->
                     val isDragging = exercise.id == draggingId
+                    val isSettling = !isDragging && exercise.id == settlingDraggedId
                     val indexInList = itemsList.indexOfFirst { it.id == exercise.id }
 
-                    val rawTranslationY = if (isDragging) {
-                        dragAbsoluteOffsetY
-                    } else if (draggingId != null && targetIndex != -1 && initialItemIndex != -1) {
+                    val shiftTargetY = if (!isDragging && draggingId != null && targetIndex != -1 && initialItemIndex != -1) {
                         if (initialItemIndex < targetIndex && indexInList in (initialItemIndex + 1)..targetIndex) {
-                            -estimatedSlotHeightPx
+                            -draggedStepPx
                         } else if (initialItemIndex > targetIndex && indexInList in targetIndex until initialItemIndex) {
-                            estimatedSlotHeightPx
+                            draggedStepPx
                         } else 0f
                     } else 0f
 
-                    val animatedTranslationY by animateFloatAsState(
-                        targetValue = rawTranslationY,
-                        animationSpec = if (isDragging) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-                        label = "cardTranslationY"
-                    )
+                    val animatedShiftY = if (draggingId != null) {
+                        val value by animateFloatAsState(
+                            targetValue = shiftTargetY,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "cardShiftY"
+                        )
+                        value
+                    } else 0f
+
+                    val settleOffset = (dropOffsets[exercise.id] ?: 0f) * (1f - dropProgress.floatValue)
+                    val visualTranslationY = if (isDragging) {
+                        dragAbsoluteOffsetY
+                    } else if (draggingId != null) {
+                        animatedShiftY + settleOffset
+                    } else {
+                        settleOffset
+                    }
+                    liveVisualOffsets[exercise.id] = visualTranslationY
 
                     ActiveExerciseCard(
                         exercise = exercise,
@@ -549,7 +695,8 @@ fun ActiveWorkoutScreen(
                         cardioTimerState = timerState.cardioTimers[exercise.id],
                         tickEpochMs = timerState.tickEpochMs,
                         isDragging = isDragging,
-                        translationY = animatedTranslationY,
+                        isSettling = isSettling,
+                        translationY = visualTranslationY,
                         onRestClick = {
                             restExerciseTargetName = exercise.exerciseName
                             showRestTimerSheet = true
@@ -591,25 +738,137 @@ fun ActiveWorkoutScreen(
                             )
                         },
                         onDragStart = {
+                            settleJob?.cancel()
+                            listState.layoutInfo.visibleItemsInfo.forEach { info ->
+                                val key = info.key as? String
+                                if (key != null) itemHeights[key] = info.size
+                            }
+                            val currentResidual = (dropOffsets[exercise.id] ?: 0f) * (1f - dropProgress.floatValue)
+                            dropOffsets.remove(exercise.id)
+                            if (dropOffsets.isEmpty()) {
+                                dropProgress.floatValue = 1f
+                                settlingDraggedId = null
+                            } else {
+                                val startProgress = dropProgress.floatValue
+                                settleJob = coroutineScope.launch {
+                                    animate(
+                                        initialValue = startProgress,
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    ) { value, _ ->
+                                        dropProgress.floatValue = value
+                                    }
+                                    dropOffsets.clear()
+                                    settlingDraggedId = null
+                                }
+                            }
                             triggerHaptic(HapticFeedbackConstants.LONG_PRESS)
                             draggingId = exercise.id
                             initialItemIndex = itemsList.indexOfFirst { it.id == exercise.id }
-                            dragAbsoluteOffsetY = 0f
+                            dragAbsoluteOffsetY = currentResidual
                         },
                         onDragMove = { dy ->
                             dragAbsoluteOffsetY += dy
                         },
                         onDragEnd = {
-                            if (initialItemIndex != -1 && targetIndex != -1 && initialItemIndex != targetIndex) {
+                            settleJob?.cancel()
+                            val currentDraggingId = draggingId
+                            val fromIdx = initialItemIndex
+                            val toIdx = targetIndex
+                            val currentDragOffset = dragAbsoluteOffsetY
+
+                            val newDropOffsets = mutableMapOf<String, Float>()
+                            if (
+                                currentDraggingId != null &&
+                                fromIdx != -1 &&
+                                toIdx != -1 &&
+                                fromIdx != toIdx &&
+                                fromIdx in itemsList.indices &&
+                                toIdx in itemsList.indices
+                            ) {
+                                val draggedStep = getItemHeightPx(currentDraggingId) + itemSpacingPx
+                                val draggedLayoutDelta = if (fromIdx < toIdx) {
+                                    ((fromIdx + 1)..toIdx).sumOf { idx ->
+                                        (getItemHeightPx(itemsList[idx].id) + itemSpacingPx).toDouble()
+                                    }.toFloat()
+                                } else {
+                                    -(toIdx until fromIdx).sumOf { idx ->
+                                        (getItemHeightPx(itemsList[idx].id) + itemSpacingPx).toDouble()
+                                    }.toFloat()
+                                }
+
+                                itemsList.forEachIndexed { idx, ex ->
+                                    val layoutDelta = when {
+                                        ex.id == currentDraggingId -> draggedLayoutDelta
+                                        fromIdx < toIdx && idx in (fromIdx + 1)..toIdx -> -draggedStep
+                                        fromIdx > toIdx && idx in toIdx until fromIdx -> draggedStep
+                                        else -> 0f
+                                    }
+                                    val visualBeforeDrop = if (ex.id == currentDraggingId) {
+                                        currentDragOffset
+                                    } else {
+                                        liveVisualOffsets[ex.id] ?: 0f
+                                    }
+                                    val residual = visualBeforeDrop - layoutDelta
+                                    if (abs(residual) > 0.5f) {
+                                        newDropOffsets[ex.id] = residual
+                                    }
+                                }
+
+                                val savedFirstIndex = listState.firstVisibleItemIndex
+                                val savedFirstOffset = listState.firstVisibleItemScrollOffset
+
                                 val mutable = itemsList.toMutableList()
-                                val item = mutable.removeAt(initialItemIndex)
-                                mutable.add(targetIndex, item)
-                                itemsList = mutable
-                                viewModel.reorderExercises(mutable)
+                                val item = mutable.removeAt(fromIdx)
+                                mutable.add(toIdx, item)
+                                val reorderedWithIndices = mutable.mapIndexed { idx, ex -> ex.copy(orderIndex = idx) }
+                                itemsList = reorderedWithIndices
+                                viewModel.reorderExercises(reorderedWithIndices)
+                                if (fromIdx == savedFirstIndex || toIdx == savedFirstIndex) {
+                                    listState.requestScrollToItem(savedFirstIndex, savedFirstOffset)
+                                }
+                            } else if (currentDraggingId != null) {
+                                itemsList.forEach { ex ->
+                                    val visualBeforeDrop = if (ex.id == currentDraggingId) {
+                                        currentDragOffset
+                                    } else {
+                                        liveVisualOffsets[ex.id] ?: 0f
+                                    }
+                                    if (abs(visualBeforeDrop) > 0.5f) {
+                                        newDropOffsets[ex.id] = visualBeforeDrop
+                                    }
+                                }
                             }
+
+                            dropOffsets.clear()
+                            dropOffsets.putAll(newDropOffsets)
+                            settlingDraggedId = if (newDropOffsets.isNotEmpty()) currentDraggingId else null
                             draggingId = null
                             dragAbsoluteOffsetY = 0f
                             initialItemIndex = -1
+
+                            if (newDropOffsets.isNotEmpty()) {
+                                dropProgress.floatValue = 0f
+                                settleJob = coroutineScope.launch {
+                                    animate(
+                                        initialValue = 0f,
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    ) { value, _ ->
+                                        dropProgress.floatValue = value
+                                    }
+                                    dropOffsets.clear()
+                                    settlingDraggedId = null
+                                }
+                            } else {
+                                dropProgress.floatValue = 1f
+                            }
                         }
                     )
                 }
@@ -717,6 +976,19 @@ fun ActiveWorkoutScreen(
         )
     }
 
+    if (showUnfinishedSetsSheet && session != null) {
+        UnfinishedSetsBottomSheet(
+            emptySetsCount = emptySetsCount,
+            emptyExercisesCount = emptyExercisesCount,
+            onFinishWorkout = {
+                triggerHaptic(HapticFeedbackConstants.CLOCK_TICK)
+                showUnfinishedSetsSheet = false
+                showSaveScreen = true
+            },
+            onDismiss = { showUnfinishedSetsSheet = false }
+        )
+    }
+
     exerciseToDelete?.let { exercise ->
         RowexConfirmDialog(
             title = "Remove Exercise?",
@@ -729,6 +1001,171 @@ fun ActiveWorkoutScreen(
             },
             onDismiss = { exerciseToDelete = null }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnfinishedSetsBottomSheet(
+    emptySetsCount: Int,
+    emptyExercisesCount: Int,
+    onFinishWorkout: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val setsPhrase = if (emptySetsCount == 1) "1 empty set" else "$emptySetsCount empty sets"
+    val exercisesPhrase = if (emptyExercisesCount == 1) "1 empty exercise" else "$emptyExercisesCount empty exercises"
+
+    val titleText = when {
+        emptySetsCount > 0 -> "Unfinished sets"
+        else -> "Unfinished exercises"
+    }
+    val subtitleText = when {
+        emptySetsCount > 0 && emptyExercisesCount > 0 -> "$setsPhrase · $exercisesPhrase"
+        emptySetsCount > 0 -> "$setsPhrase detected"
+        else -> "$exercisesPhrase detected"
+    }
+    val description = buildAnnotatedString {
+        append("You have ")
+        if (emptySetsCount > 0) {
+            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                append(setsPhrase)
+            }
+        }
+        if (emptySetsCount > 0 && emptyExercisesCount > 0) {
+            append(" and ")
+        }
+        if (emptyExercisesCount > 0) {
+            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                append(exercisesPhrase)
+            }
+        }
+        append(" that won't be included in your workout history.")
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = RowexSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFF525256))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 24.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(RowexApricot),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = RowexOnApricot,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RowexApricot
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                lineHeight = 22.sp,
+                color = RowexMuted
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                text = "Are you sure you want to finish this workout?",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            Button(
+                onClick = onFinishWorkout,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RowexAccent,
+                    contentColor = RowexOnAccent
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text(
+                    text = "Finish workout",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = RowexOnAccent
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RowexField,
+                    contentColor = Color.White
+                ),
+                border = BorderStroke(1.dp, RowexBorder),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text(
+                    text = "Go back",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
     }
 }
 
@@ -776,6 +1213,7 @@ private fun ActiveExerciseCard(
     cardioTimerState: CardioTimerState?,
     tickEpochMs: Long,
     isDragging: Boolean = false,
+    isSettling: Boolean = false,
     translationY: Float = 0f,
     modifier: Modifier = Modifier,
     onRestClick: () -> Unit,
@@ -794,6 +1232,9 @@ private fun ActiveExerciseCard(
     var showNote by remember(exercise.id) { mutableStateOf(exercise.notes.isNotBlank()) }
     var noteText by remember(exercise.id, exercise.notes) { mutableStateOf(exercise.notes) }
     var showRpeColumn by remember(exercise.id) { mutableStateOf(exercise.sets.any { it.rpe != null }) }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragMove by rememberUpdatedState(onDragMove)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     val unitUpper = weightUnit.uppercase()
@@ -805,13 +1246,17 @@ private fun ActiveExerciseCard(
 
     val scale by animateFloatAsState(
         targetValue = if (isDragging) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (isDragging) {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+        },
         label = "dragScale"
     )
 
     GlassCard(
         modifier = modifier
-            .zIndex(if (isDragging) 10f else 1f)
+            .zIndex(if (isDragging) 10f else if (isSettling) 5f else 1f)
             .graphicsLayer {
                 this.translationY = translationY
                 scaleX = scale
@@ -912,16 +1357,16 @@ private fun ActiveExerciseCard(
 
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .pointerInput(exercise.id) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { onDragStart() },
-                                onDragEnd = { onDragEnd() },
-                                onDragCancel = { onDragEnd() },
+                            detectDragGestures(
+                                onDragStart = { currentOnDragStart() },
+                                onDragEnd = { currentOnDragEnd() },
+                                onDragCancel = { currentOnDragEnd() },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    onDragMove(dragAmount.y)
+                                    currentOnDragMove(dragAmount.y)
                                 }
                             )
                         },

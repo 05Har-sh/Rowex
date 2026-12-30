@@ -20,10 +20,14 @@ data class RowexSpacing(
     val xxs: Dp = 2.dp,
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,
-    val md: Dp = 12.dp,
-    val lg: Dp = 16.dp,
-    val xl: Dp = 24.dp,
-    val xxl: Dp = 32.dp
+    val compact12: Dp = 12.dp,
+    val md: Dp = 16.dp,
+    val medium20: Dp = 20.dp,
+    val lg: Dp = 24.dp,
+    val xl: Dp = 32.dp,
+    val xxl: Dp = 40.dp,
+    val xxxl: Dp = 48.dp,
+    val huge: Dp = 64.dp
 )
 
 val LocalRowexSpacing = staticCompositionLocalOf { RowexSpacing() }

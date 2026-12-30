@@ -1,6 +1,8 @@
 package com.example.rowex.ui.navigation
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +56,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.glassHighlight
 import com.example.rowex.ui.active.ActiveWorkoutScreen
 import com.example.rowex.ui.active.ActiveWorkoutViewModel
 import com.example.rowex.ui.components.RowexConfirmDialog
@@ -144,10 +148,10 @@ fun RowexNavHost(
                 navController = navController,
                 startDestination = startDest,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = { fadeIn(animationSpec = tween(40)) },
-                exitTransition = { fadeOut(animationSpec = tween(40)) },
-                popEnterTransition = { fadeIn(animationSpec = tween(40)) },
-                popExitTransition = { fadeOut(animationSpec = tween(40)) }
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None }
             ) {
             composable(Screen.Onboarding.route) {
                 val onboardingViewModel: OnboardingViewModel = hiltViewModel()
@@ -378,19 +382,20 @@ private fun FloatingActiveWorkoutBar(
                         backdrop = backdrop,
                         shape = { RoundedCornerShape(50) },
                         effects = {
-                            blur(18f)
+                            blur(GlassTokens.Elevated.blurRadius.value)
                             lens(refractionHeight = 5f, refractionAmount = 8f)
                         },
-                        highlight = { Highlight(width = 1.dp, alpha = 0.15f) },
+                        highlight = { Highlight(width = GlassTokens.Elevated.borderWidth, alpha = GlassTokens.Elevated.highlightAlpha) },
                         shadow = null
                     )
                 } else {
                     Modifier
                 }
-            ),
+            )
+            .glassHighlight(GlassTokens.Elevated.highlightAlpha),
         shape = RoundedCornerShape(50),
-        color = Color(0xCC28292D),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x26FFFFFF))
+        color = GlassTokens.Elevated.containerColor,
+        border = androidx.compose.foundation.BorderStroke(GlassTokens.Elevated.borderWidth, GlassTokens.Elevated.borderColor)
     ) {
         Row(
             modifier = Modifier

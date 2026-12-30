@@ -2,11 +2,17 @@ package com.example.rowex.ui.exercises
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.rowex.data.local.entity.ExerciseEntity
 import com.example.rowex.domain.model.Exercise
 import com.example.rowex.domain.repository.ExerciseRepository
+import com.example.rowex.ui.exercises.builder.BuilderBodyweightMode
+import com.example.rowex.ui.exercises.builder.BuilderExerciseType
+import com.example.rowex.ui.exercises.builder.BuilderTrackingMetric
+import com.example.rowex.ui.exercises.builder.CustomBuilderUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 data class ExerciseLibraryUiState(
@@ -117,6 +123,57 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun toggleFavorite(exerciseId: String, currentFavorite: Boolean) {
         viewModelScope.launch {
             exerciseRepository.toggleFavorite(exerciseId, !currentFavorite)
+        }
+    }
+
+    fun createCustomExercise(builderState: CustomBuilderUiState) {
+        viewModelScope.launch {
+            val name = builderState.name.trim()
+            if (name.isBlank()) return@launch
+
+            val primaryMuscle = builderState.primaryMuscles.firstOrNull()?.name ?: "CHEST"
+            val secondaryMusclesStr = builderState.secondaryMuscles.joinToString(",") { it.name }
+            val equipmentStr = builderState.selectedEquipment.trim()
+            val trackingTypeStr = when (builderState.type) {
+                BuilderExerciseType.WEIGHTED -> if (builderState.unilateral) "WEIGHT_REPS_EACH" else "WEIGHT_REPS"
+                BuilderExerciseType.BODYWEIGHT -> when (builderState.bodyweightMode) {
+                    BuilderBodyweightMode.ADDED -> "WEIGHT_REPS"
+                    BuilderBodyweightMode.ASSISTED -> "ASSISTED_BW_REPS"
+                    else -> "BW_REPS"
+                }
+                BuilderExerciseType.TIMED -> "DURATION"
+                BuilderExerciseType.DISTANCE -> "CARDIO_RUN"
+                BuilderExerciseType.ASSISTED -> "ASSISTED_BW_REPS"
+                BuilderExerciseType.OTHER -> if (builderState.metrics.contains(BuilderTrackingMetric.DURATION)) "DURATION" else "WEIGHT_REPS"
+            }
+
+            val entity = ExerciseEntity(
+                id = "custom_" + UUID.randomUUID().toString(),
+                name = name,
+                primaryMuscleGroup = primaryMuscle,
+                secondaryMuscles = secondaryMusclesStr,
+                equipment = equipmentStr,
+                category = primaryMuscle,
+                instructions = builderState.subgroups.joinToString(", "),
+                trackingType = trackingTypeStr,
+                isFavorite = false,
+                isRecentlyUsed = false,
+                aliases = builderState.customMetrics.joinToString(","),
+                primaryMuscles = builderState.primaryMuscles.joinToString(",") { it.displayName },
+                mechanics = "COMPOUND",
+                difficulty = "BEG",
+                isUnilateral = builderState.unilateral,
+                volumeMultiplier = if (builderState.unilateral) 2 else 1,
+                supports1RM = builderState.type == BuilderExerciseType.WEIGHTED,
+                defaultRestSec = 90,
+                howTo = "",
+                commonMistakes = "",
+                breathingCue = "",
+                alternativeIds = "",
+                isCustom = true
+            )
+
+            exerciseRepository.insertExercise(entity)
         }
     }
 
