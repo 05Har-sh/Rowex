@@ -43,6 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.border
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.glassHighlight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -455,7 +458,8 @@ fun ProgressScreen(
                     color = RowexMuted
                 )
             },
-            containerColor = RowexSurface,
+            containerColor = GlassTokens.Overlay.containerColor,
+            shape = RoundedCornerShape(24.dp),
             confirmButton = {
                 TextButton(onClick = { showFormulaDialog = false }) {
                     Text("Got it", color = RowexAccent, fontWeight = FontWeight.Bold)

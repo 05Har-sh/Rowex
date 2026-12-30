@@ -63,6 +63,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.border
+import com.example.rowex.ui.theme.GlassTokens
+import com.example.rowex.ui.theme.glassHighlight
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -648,7 +651,8 @@ fun ProfileScreen(
         var wInput by remember { mutableStateOf(state.userProfile.weightValue.toInt().toString()) }
         ModalBottomSheet(
             onDismissRequest = { showLogWeightSheet = false },
-            containerColor = RowexSurface
+            containerColor = GlassTokens.Overlay.containerColor,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
