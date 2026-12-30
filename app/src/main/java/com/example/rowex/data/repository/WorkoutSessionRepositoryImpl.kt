@@ -124,6 +124,10 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun removeSet(setId: String) {
+        sessionDao.deleteSet(setId)
+    }
+
     override suspend fun removeExercise(exerciseId: String) {
         sessionDao.deleteExercise(exerciseId)
     }

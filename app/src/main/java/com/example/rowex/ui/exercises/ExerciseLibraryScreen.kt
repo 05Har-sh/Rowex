@@ -592,12 +592,18 @@ fun ExerciseLibraryScreen(
     }
 
     if (showCreateCustomSheet) {
-        CreateCustomExerciseSheet(
-            onDismiss = { showCreateCustomSheet = false },
-            onCreate = { cName, cCat, cEq, cTrack ->
-                showCreateCustomSheet = false
-            }
-        )
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCreateCustomSheet = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.example.rowex.ui.exercises.builder.CustomExerciseBuilderScreen(
+                onDismiss = { showCreateCustomSheet = false },
+                onSaveExercise = { builderState ->
+                    viewModel.createCustomExercise(builderState)
+                    showCreateCustomSheet = false
+                }
+            )
+        }
     }
 
     selectedExerciseForDetail?.let { exercise ->

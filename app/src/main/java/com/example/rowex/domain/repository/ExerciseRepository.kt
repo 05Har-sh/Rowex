@@ -11,4 +11,5 @@ interface ExerciseRepository {
     fun getExercisesByEquipment(equipment: String): Flow<List<Exercise>>
     fun getFavoriteExercises(): Flow<List<Exercise>>
     suspend fun toggleFavorite(exerciseId: String, isFavorite: Boolean)
+    suspend fun insertExercise(exercise: com.example.rowex.data.local.entity.ExerciseEntity)
 }

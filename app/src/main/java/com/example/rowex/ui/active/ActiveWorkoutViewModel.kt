@@ -432,10 +432,13 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun reorderExercises(reorderedList: List<WorkoutExercise>) {
         viewModelScope.launch {
-            _sessionState.value?.let { session ->
-                _sessionState.value = session.copy(exercises = reorderedList)
+            val updatedList = reorderedList.mapIndexed { index, ex ->
+                ex.copy(orderIndex = index)
             }
-            sessionRepository.reorderExercises(reorderedList)
+            _sessionState.value?.let { session ->
+                _sessionState.value = session.copy(exercises = updatedList)
+            }
+            sessionRepository.reorderExercises(updatedList)
         }
     }
 
@@ -464,10 +467,38 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    private suspend fun removeEmptyEntriesBeforeSave(sessionId: String) {
+        val session = sessionRepository.getSessionById(sessionId) ?: return
+        val remainingExercises = mutableListOf<WorkoutExercise>()
+
+        for (exercise in session.exercises) {
+            val (validSets, emptySets) = exercise.sets.partition { it.hasEntryData(exercise.trackingType) }
+            if (validSets.isEmpty()) {
+                sessionRepository.removeExercise(exercise.id)
+            } else {
+                for (emptySet in emptySets) {
+                    sessionRepository.removeSet(emptySet.id)
+                }
+                validSets.forEachIndexed { idx, set ->
+                    val newSetNumber = idx + 1
+                    if (set.setNumber != newSetNumber) {
+                        sessionRepository.updateSet(set.copy(setNumber = newSetNumber))
+                    }
+                }
+                remainingExercises.add(exercise)
+            }
+        }
+
+        if (remainingExercises.size != session.exercises.size) {
+            sessionRepository.reorderExercises(remainingExercises)
+        }
+    }
+
     fun saveWorkout(name: String, notes: String) {
         viewModelScope.launch {
             val currentSessionId = _sessionState.value?.id ?: return@launch
             flushActiveCardioTimers()
+            removeEmptyEntriesBeforeSave(currentSessionId)
             sessionRepository.updateSessionDetails(currentSessionId, name.trim(), notes.trim())
             sessionRepository.updateSessionStatus(currentSessionId, SessionStatus.COMPLETED)
             refreshSession()
@@ -482,7 +513,9 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             _sessionState.value?.id?.let { id ->
                 flushActiveCardioTimers()
+                removeEmptyEntriesBeforeSave(id)
                 sessionRepository.updateSessionStatus(id, SessionStatus.COMPLETED)
+                refreshSession()
                 timerManager.clearCardioTimers()
                 timerManager.skipRestTimer()
                 ActiveWorkoutService.stopService(context)
@@ -507,6 +540,45 @@ class ActiveWorkoutViewModel @Inject constructor(
     private suspend fun refreshSession() {
         _sessionState.value?.id?.let { id ->
             _sessionState.value = sessionRepository.getSessionById(id)
+        }
+    }
+}
+
+internal fun WorkoutSet.hasEntryData(trackingType: TrackingType): Boolean {
+    return when (trackingType) {
+        TrackingType.WEIGHT_REPS,
+        TrackingType.WEIGHT_REPS_EACH,
+        TrackingType.ASSISTED_BW_REPS -> {
+            (weightKg ?: 0.0) > 0.0 || (reps ?: 0) > 0
+        }
+        TrackingType.BW_REPS -> {
+            (reps ?: 0) > 0 || (weightKg ?: 0.0) > 0.0
+        }
+        TrackingType.WEIGHTED_DISTANCE -> {
+            (weightKg ?: 0.0) > 0.0 || (distanceMeters ?: 0.0) > 0.0
+        }
+        TrackingType.DURATION -> {
+            (durationSeconds ?: 0) > 0
+        }
+        TrackingType.CARDIO_RUN,
+        TrackingType.CARDIO_CYCLE,
+        TrackingType.CARDIO_SWIM,
+        TrackingType.CARDIO_ROW,
+        TrackingType.CARDIO_STAIRS,
+        TrackingType.CARDIO_HIIT -> {
+            (durationSeconds ?: 0) > 0 ||
+                (distanceMeters ?: 0.0) > 0.0 ||
+                (elevationMeters ?: 0.0) > 0.0 ||
+                (inclinePct ?: 0f) > 0f ||
+                (resistanceLevel ?: 0) > 0 ||
+                (avgHr ?: 0) > 0 ||
+                (cadence ?: 0) > 0 ||
+                (avgWatts ?: 0) > 0 ||
+                (laps ?: 0) > 0 ||
+                (damper ?: 0) > 0 ||
+                (floors ?: 0) > 0 ||
+                (jumps ?: 0) > 0 ||
+                (rounds ?: 0) > 0
         }
     }
 }
