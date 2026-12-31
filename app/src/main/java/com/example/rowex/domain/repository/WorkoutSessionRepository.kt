@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 
 interface WorkoutSessionRepository {
     fun getAllSessions(): Flow<List<WorkoutSession>>
+    fun observeActiveSession(): Flow<WorkoutSession?>
     suspend fun getSessionById(sessionId: String): WorkoutSession?
     suspend fun getActiveSession(): WorkoutSession?
     suspend fun startSession(name: String, templateId: String?, exercises: List<WorkoutExercise>): String
+    suspend fun restoreSession(session: WorkoutSession): String
     suspend fun addExercises(sessionId: String, exercises: List<Exercise>)
     suspend fun addSet(exerciseId: String, set: WorkoutSet)
     suspend fun updateSet(set: WorkoutSet)

@@ -67,9 +67,10 @@ import com.example.rowex.R
 fun CustomExerciseBuilderScreen(
     onDismiss: () -> Unit,
     onSaveExercise: (CustomBuilderUiState) -> Unit,
+    initialState: CustomBuilderUiState = CustomBuilderUiState(),
     modifier: Modifier = Modifier
 ) {
-    var state by remember { mutableStateOf(CustomBuilderUiState()) }
+    var state by remember(initialState) { mutableStateOf(initialState) }
 
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current

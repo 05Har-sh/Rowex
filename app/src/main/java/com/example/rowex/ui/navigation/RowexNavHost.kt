@@ -72,6 +72,8 @@ import com.example.rowex.ui.onboarding.OnboardingScreen
 import com.example.rowex.ui.onboarding.OnboardingViewModel
 import com.example.rowex.ui.plans.WorkoutPlansScreen
 import com.example.rowex.ui.plans.WorkoutPlansViewModel
+import com.example.rowex.ui.plans.CreateEditPlanScreen
+import com.example.rowex.ui.plans.CreateEditPlanViewModel
 import com.example.rowex.ui.profile.ProfileScreen
 import com.example.rowex.ui.profile.ProfileViewModel
 import com.example.rowex.ui.progress.ProgressScreen
@@ -196,7 +198,13 @@ fun RowexNavHost(
                         navController.navigate(Screen.ActiveWorkout.createRoute())
                     },
                     onCreateNewPlan = {
+                        navController.navigate(Screen.CreateEditPlan.createRoute())
+                    },
+                    onExploreExercises = {
                         navController.navigate(Screen.ExerciseLibrary.createRoute())
+                    },
+                    onEditPlan = { planId ->
+                        navController.navigate(Screen.CreateEditPlan.createRoute(planId))
                     },
                     onStartWorkoutFromPlan = { templateId ->
                         navController.navigate(Screen.ActiveWorkout.createRoute(templateId = templateId))
@@ -223,6 +231,14 @@ fun RowexNavHost(
             composable(Screen.Profile.route) {
                 ProfileScreen(
                     viewModel = profileViewModel,
+                    onResetDataComplete = {
+                        navController.navigate(Screen.Onboarding.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    },
                     onStartWorkout = {
                         navController.navigate(Screen.ActiveWorkout.createRoute())
                     },
@@ -259,6 +275,44 @@ fun RowexNavHost(
                         )
                         navController.popBackStack()
                     }
+                )
+            }
+
+            composable(
+                route = Screen.CreateEditPlan.route,
+                arguments = listOf(
+                    navArgument("planId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                val viewModel: CreateEditPlanViewModel = hiltViewModel()
+                val selectedExerciseIds by remember(entry) {
+                    entry.savedStateHandle.getStateFlow(
+                        "selectedExerciseIds",
+                        arrayListOf<String>()
+                    )
+                }.collectAsState()
+                val planId = entry.arguments?.getString("planId")
+
+                LaunchedEffect(planId) {
+                    viewModel.loadPlan(planId)
+                }
+                LaunchedEffect(selectedExerciseIds) {
+                    if (selectedExerciseIds.isNotEmpty()) {
+                        viewModel.addExercises(selectedExerciseIds)
+                        entry.savedStateHandle["selectedExerciseIds"] = arrayListOf<String>()
+                    }
+                }
+                CreateEditPlanScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onAddExercises = {
+                        navController.navigate(Screen.ExerciseLibrary.createRoute(selectForWorkout = true))
+                    },
+                    onSaved = { navController.popBackStack() }
                 )
             }
 
@@ -431,7 +485,7 @@ private fun FloatingActiveWorkoutBar(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF66C3F))
+                            .background(com.example.rowex.ui.theme.RowexAccent)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(

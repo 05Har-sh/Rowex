@@ -73,6 +73,7 @@ import com.example.rowex.ui.theme.RowexAccent
 import com.example.rowex.ui.theme.RowexBorder
 import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexNumericTextStyles
+import com.example.rowex.ui.utils.kgToDisplayWeight
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexSurface
 import kotlin.math.roundToInt
@@ -86,8 +87,6 @@ fun ProgressScreen(
     val state by viewModel.uiState.collectAsState()
     val view = LocalView.current
     var showFormulaDialog by remember { mutableStateOf(false) }
-
-    val daysOfWeek = remember { listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat") }
 
     val peakEst1Rm = remember(state.exerciseSummaries) {
         state.exerciseSummaries.maxOfOrNull { it.maxEstimated1Rm } ?: 0.0
@@ -115,7 +114,7 @@ fun ProgressScreen(
                 val category = when {
                     summary.exerciseName.contains("Bench", ignoreCase = true) || summary.exerciseName.contains("Chest", ignoreCase = true) || summary.exerciseName.contains("Push", ignoreCase = true) -> "Chest & Triceps"
                     summary.exerciseName.contains("Squat", ignoreCase = true) || summary.exerciseName.contains("Leg", ignoreCase = true) || summary.exerciseName.contains("Lunge", ignoreCase = true) -> "Quads & Glutes"
-                    summary.exerciseName.contains("Deadlift", ignoreCase = true) || summary.exerciseName.contains("Row", ignoreCase = true) || summary.exerciseName.contains("Pull", ignoreCase = true) -> "Back & Posterio"
+                    summary.exerciseName.contains("Deadlift", ignoreCase = true) || summary.exerciseName.contains("Row", ignoreCase = true) || summary.exerciseName.contains("Pull", ignoreCase = true) -> "Back & Posterior"
                     summary.exerciseName.contains("Press", ignoreCase = true) || summary.exerciseName.contains("Shoulder", ignoreCase = true) -> "Shoulders & Arms"
                     else -> "Muscle Building"
                 }
@@ -124,24 +123,15 @@ fun ProgressScreen(
         }
     }
 
-    val chartValues = remember(state.exerciseSummaries, state.totalWorkoutsCompleted) {
-        if (state.exerciseSummaries.isEmpty()) {
-            emptyList()
-        } else {
-            val totalSets = state.exerciseSummaries.sumOf { it.totalSetsCompleted }.toFloat().coerceAtLeast(1f)
-            listOf(
-                (totalSets * 0.12f).coerceAtLeast(10f),
-                (totalSets * 0.18f).coerceAtLeast(15f),
-                (totalSets * 0.15f).coerceAtLeast(12f),
-                (totalSets * 0.28f).coerceAtLeast(25f),
-                (totalSets * 0.22f).coerceAtLeast(20f),
-                (totalSets * 0.14f).coerceAtLeast(14f),
-                (totalSets * 0.20f).coerceAtLeast(18f)
-            )
-        }
+    val chartValues = remember(state.dailyActivity) {
+        state.dailyActivity.map { it.completedSetCount.toFloat() }
+    }
+    val chartLabels = remember(state.dailyActivity) {
+        state.dailyActivity.map { it.label }
     }
 
-    var selectedBarIndex by remember { mutableIntStateOf(3) } // Default Wednesday / peak
+    var selectedBarIndex by remember { mutableIntStateOf(6) }
+    val selectedActivity = state.dailyActivity.getOrNull(selectedBarIndex)
 
     Scaffold(
         containerColor = Color(0xFF111111),
@@ -281,7 +271,12 @@ fun ProgressScreen(
                                         Column {
                                             Text("Max Lift Weight", color = Color(0xFF111111).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             Spacer(Modifier.height(2.dp))
-                                            Text("${formatWeight(maxSingleLiftKg)} kg", color = Color(0xFF111111), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "${formatWeight(kgToDisplayWeight(maxSingleLiftKg, state.weightUnit))} ${state.weightUnit}",
+                                                color = Color(0xFF111111),
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                     }
                                 }
@@ -381,7 +376,7 @@ fun ProgressScreen(
                                 Spacer(Modifier.height(8.dp))
 
                                 Text(
-                                    text = "${chartValues.getOrElse(selectedBarIndex) { 35f }.toInt()} sets/load",
+                                    text = "${selectedActivity?.completedSetCount ?: 0} sets",
                                     fontSize = 30.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF111111)
@@ -391,13 +386,13 @@ fun ProgressScreen(
 
                                 StripedActivityChart(
                                     values = chartValues,
-                                    labels = daysOfWeek,
+                                    labels = chartLabels,
                                     selectedIndex = selectedBarIndex,
                                     onSelected = { idx ->
                                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         selectedBarIndex = idx
                                     },
-                                    valueText = { "${it.toInt()} pts" }
+                                    valueText = { "${it.toInt()} sets" }
                                 )
                             }
                         }
@@ -439,8 +434,8 @@ fun ProgressScreen(
                             }
                         }
                     } else {
-                        items(state.exerciseSummaries, key = { it.exerciseName }) { summary ->
-                            ExerciseRecordCard(summary = summary)
+                        items(state.exerciseSummaries, key = { it.exerciseId }) { summary ->
+                            ExerciseRecordCard(summary = summary, weightUnit = state.weightUnit)
                         }
                     }
                 }
@@ -470,8 +465,8 @@ fun ProgressScreen(
 }
 
 @Composable
-private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
-    val ratio = if (summary.maxEstimated1Rm > 0.0) {
+private fun ExerciseRecordCard(summary: ExerciseProgressSummary, weightUnit: String) {
+    val ratio = if (summary.supports1RM && summary.maxEstimated1Rm > 0.0) {
         (summary.maxWeightKg / summary.maxEstimated1Rm).toFloat().coerceIn(0.1f, 1f)
     } else 0f
 
@@ -491,11 +486,13 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.width(8.dp))
-            RowexBadge(
-                text = "Est. 1RM ${summary.maxEstimated1Rm.roundToInt()} kg",
-                containerColor = Color(0x33D8FF9C),
-                contentColor = RowexAccent
-            )
+            if (summary.supports1RM) {
+                RowexBadge(
+                    text = "Est. 1RM ${formatWeight(kgToDisplayWeight(summary.maxEstimated1Rm, weightUnit))} $weightUnit",
+                    containerColor = Color(0x33D8FF9C),
+                    contentColor = RowexAccent
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -512,7 +509,7 @@ private fun ExerciseRecordCard(summary: ExerciseProgressSummary) {
                     color = RowexMuted
                 )
                 Text(
-                    text = "${formatWeight(summary.maxWeightKg)} kg",
+                    text = "${formatWeight(kgToDisplayWeight(summary.maxWeightKg, weightUnit))} $weightUnit",
                     style = RowexNumericTextStyles.InlineValue,
                     color = Color.White
                 )

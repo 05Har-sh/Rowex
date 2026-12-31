@@ -9,6 +9,7 @@ activityCompose = "1.13.0"
 kotlin = "2.1.10"
 composeBom = "2026.02.01"
 room = "2.8.5"
+kotlinxSerialization = "1.8.1"
 hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
 navigationCompose = "2.10.2"
@@ -38,6 +39,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+kotlinx-serialization-bom = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-bom", version.ref = "kotlinxSerialization" }
 
 # Hilt
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }

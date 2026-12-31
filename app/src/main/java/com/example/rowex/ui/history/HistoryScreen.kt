@@ -26,14 +26,17 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +50,7 @@ import com.example.rowex.ui.theme.glassHighlight
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,11 +58,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.R
 import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexCard
@@ -92,6 +98,15 @@ fun HistoryScreen(
 
     var selectedSession by remember { mutableStateOf<WorkoutSession?>(null) }
     var sessionToDelete by remember { mutableStateOf<WorkoutSession?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var historyRangeDays by remember { mutableIntStateOf(0) }
+    val historyCutoff = remember(historyRangeDays) {
+        if (historyRangeDays == 0) null
+        else System.currentTimeMillis() - historyRangeDays * 24L * 60L * 60L * 1000L
+    }
+    val filteredSessions = remember(state.completedSessions, searchQuery, historyCutoff) {
+        filterHistorySessions(state.completedSessions, searchQuery, historyCutoff)
+    }
 
     val totalCompletedSets = remember(state.completedSessions) {
         state.completedSessions.sumOf { s ->
@@ -177,6 +192,35 @@ fun HistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.history_search_hint)) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Search, contentDescription = null)
+                            }
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0, 30, 90).forEach { days ->
+                                FilterChip(
+                                    selected = historyRangeDays == days,
+                                    onClick = { historyRangeDays = days },
+                                    label = {
+                                        Text(
+                                            when (days) {
+                                                0 -> stringResource(R.string.history_range_all)
+                                                else -> stringResource(R.string.history_range_days, days)
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -204,12 +248,22 @@ fun HistoryScreen(
                         }
                     }
 
-                    items(state.completedSessions, key = { it.id }) { session ->
-                        HistorySessionCard(
-                            session = session,
-                            formattedDate = dateFormat.format(Date(session.startTimeEpochMs)),
-                            onClick = { selectedSession = session }
-                        )
+                    if (filteredSessions.isEmpty()) {
+                        item {
+                            RowexEmptyState(
+                                icon = Icons.Default.Search,
+                                title = stringResource(R.string.history_no_matches),
+                                subtitle = stringResource(R.string.history_no_matches_hint)
+                            )
+                        }
+                    } else {
+                        items(filteredSessions, key = { it.id }) { session ->
+                            HistorySessionCard(
+                                session = session,
+                                formattedDate = dateFormat.format(Date(session.startTimeEpochMs)),
+                                onClick = { selectedSession = session }
+                            )
+                        }
                     }
                 }
             }

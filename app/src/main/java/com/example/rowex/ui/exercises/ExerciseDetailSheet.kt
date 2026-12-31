@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.rowex.R
 import com.example.rowex.domain.model.Exercise
 import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexCard
@@ -46,6 +51,8 @@ import com.example.rowex.ui.theme.glassHighlight
 fun ExerciseDetailSheet(
     exercise: Exercise,
     onToggleFavorite: () -> Unit,
+    onEditCustom: (() -> Unit)? = null,
+    onDeleteCustom: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0: About, 1: History, 2: Charts & PRs
@@ -157,6 +164,28 @@ fun ExerciseDetailSheet(
                                 Column {
                                     Text("Est. 1RM Record", color = Color(0xFF8E8E93), fontSize = 12.sp)
                                     Text("Calculated from best set", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                }
+                            }
+
+                            if (onEditCustom != null || onDeleteCustom != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    onEditCustom?.let { onEdit ->
+                                        TextButton(onClick = onEdit) {
+                                            Icon(Icons.Default.Edit, contentDescription = null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.action_edit))
+                                        }
+                                    }
+                                    onDeleteCustom?.let { onDelete ->
+                                        TextButton(onClick = onDelete) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.action_delete))
+                                        }
+                                    }
                                 }
                             }
                         }

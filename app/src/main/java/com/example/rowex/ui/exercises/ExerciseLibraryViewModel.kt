@@ -2,11 +2,17 @@ package com.example.rowex.ui.exercises
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.rowex.data.local.entity.ExerciseEntity
+import com.example.rowex.domain.model.Difficulty
+import com.example.rowex.domain.model.EquipmentCategory
 import com.example.rowex.domain.model.Exercise
+import com.example.rowex.domain.model.ExerciseCategory
+import com.example.rowex.domain.model.Mechanics
+import com.example.rowex.domain.model.MuscleGroup
+import com.example.rowex.domain.model.TrackingType
 import com.example.rowex.domain.repository.ExerciseRepository
 import com.example.rowex.ui.exercises.builder.BuilderBodyweightMode
 import com.example.rowex.ui.exercises.builder.BuilderExerciseType
+import com.example.rowex.ui.exercises.builder.BuilderMuscleGroup
 import com.example.rowex.ui.exercises.builder.BuilderTrackingMetric
 import com.example.rowex.ui.exercises.builder.CustomBuilderUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -126,60 +132,106 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    fun createCustomExercise(builderState: CustomBuilderUiState) {
+    fun saveCustomExercise(builderState: CustomBuilderUiState) {
         viewModelScope.launch {
             val name = builderState.name.trim()
             if (name.isBlank()) return@launch
 
-            val primaryMuscle = builderState.primaryMuscles.firstOrNull()?.name ?: "CHEST"
-            val secondaryMusclesStr = builderState.secondaryMuscles.joinToString(",") { it.name }
-            val equipmentStr = builderState.selectedEquipment.trim()
-            val trackingTypeStr = when (builderState.type) {
-                BuilderExerciseType.WEIGHTED -> if (builderState.unilateral) "WEIGHT_REPS_EACH" else "WEIGHT_REPS"
-                BuilderExerciseType.BODYWEIGHT -> when (builderState.bodyweightMode) {
-                    BuilderBodyweightMode.ADDED -> "WEIGHT_REPS"
-                    BuilderBodyweightMode.ASSISTED -> "ASSISTED_BW_REPS"
-                    else -> "BW_REPS"
-                }
-                BuilderExerciseType.TIMED -> "DURATION"
-                BuilderExerciseType.DISTANCE -> "CARDIO_RUN"
-                BuilderExerciseType.ASSISTED -> "ASSISTED_BW_REPS"
-                BuilderExerciseType.OTHER -> if (builderState.metrics.contains(BuilderTrackingMetric.DURATION)) "DURATION" else "WEIGHT_REPS"
-            }
+            val existing = builderState.editingId?.let { exerciseRepository.getExerciseById(it) }
+            if (builderState.editingId != null && existing?.isCustom != true) return@launch
+            exerciseRepository.insertExercise(builderState.toExercise(name, existing))
+        }
+    }
 
-            val entity = ExerciseEntity(
-                id = "custom_" + UUID.randomUUID().toString(),
-                name = name,
-                primaryMuscleGroup = primaryMuscle,
-                secondaryMuscles = secondaryMusclesStr,
-                equipment = equipmentStr,
-                category = primaryMuscle,
-                instructions = builderState.subgroups.joinToString(", "),
-                trackingType = trackingTypeStr,
-                isFavorite = false,
-                isRecentlyUsed = false,
-                aliases = builderState.customMetrics.joinToString(","),
-                primaryMuscles = builderState.primaryMuscles.joinToString(",") { it.displayName },
-                mechanics = "COMPOUND",
-                difficulty = "BEG",
-                isUnilateral = builderState.unilateral,
-                volumeMultiplier = if (builderState.unilateral) 2 else 1,
-                supports1RM = builderState.type == BuilderExerciseType.WEIGHTED,
-                defaultRestSec = 90,
-                howTo = "",
-                commonMistakes = "",
-                breathingCue = "",
-                alternativeIds = "",
-                isCustom = true
-            )
-
-            exerciseRepository.insertExercise(entity)
+    fun deleteCustomExercise(exerciseId: String) {
+        viewModelScope.launch {
+            exerciseRepository.deleteCustomExercise(exerciseId)
         }
     }
 
     private fun isOtherEquipment(eqDisplayName: String): Boolean {
         val standard = setOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell")
         return !standard.contains(eqDisplayName)
+    }
+
+    private fun CustomBuilderUiState.toExercise(name: String, existing: Exercise?): Exercise {
+        val primaryBuilderGroup = primaryMuscles.firstOrNull() ?: BuilderMuscleGroup.CHEST
+        val primaryMuscle = when (primaryBuilderGroup) {
+            BuilderMuscleGroup.ARMS ->
+                if (subgroups.any { it.contains("triceps", ignoreCase = true) }) MuscleGroup.TRICEPS
+                else MuscleGroup.BICEPS
+            BuilderMuscleGroup.LEGS ->
+                if (subgroups.any { it.contains("glute", ignoreCase = true) }) MuscleGroup.GLUTES
+                else MuscleGroup.LEGS
+            BuilderMuscleGroup.CHEST -> MuscleGroup.CHEST
+            BuilderMuscleGroup.BACK -> MuscleGroup.BACK
+            BuilderMuscleGroup.SHOULDERS -> MuscleGroup.SHOULDERS
+            BuilderMuscleGroup.CORE -> MuscleGroup.CORE
+        }
+        val trackingType = when (type) {
+            BuilderExerciseType.WEIGHTED ->
+                if (unilateral) TrackingType.WEIGHT_REPS_EACH else TrackingType.WEIGHT_REPS
+            BuilderExerciseType.BODYWEIGHT -> when (bodyweightMode) {
+                BuilderBodyweightMode.ADDED -> TrackingType.WEIGHT_REPS
+                BuilderBodyweightMode.ASSISTED -> TrackingType.ASSISTED_BW_REPS
+                else -> TrackingType.BW_REPS
+            }
+            BuilderExerciseType.TIMED -> TrackingType.DURATION
+            BuilderExerciseType.DISTANCE -> TrackingType.CARDIO_RUN
+            BuilderExerciseType.ASSISTED -> TrackingType.ASSISTED_BW_REPS
+            BuilderExerciseType.OTHER ->
+                if (metrics.contains(BuilderTrackingMetric.DURATION)) TrackingType.DURATION
+                else TrackingType.WEIGHT_REPS
+        }
+        val equipment = EquipmentCategory.entries.firstOrNull {
+            it.displayName.equals(selectedEquipment, ignoreCase = true)
+        } ?: when (selectedEquipment.trim().lowercase()) {
+            "bands" -> EquipmentCategory.RESISTANCE_BAND
+            "none" -> EquipmentCategory.BODYWEIGHT
+            else -> EquipmentCategory.OTHER
+        }
+        val category = if (type == BuilderExerciseType.DISTANCE) {
+            ExerciseCategory.CARDIO
+        } else {
+            runCatching { ExerciseCategory.valueOf(primaryMuscle.name) }
+                .getOrDefault(ExerciseCategory.FULL_BODY)
+        }
+
+        return Exercise(
+            id = existing?.id ?: editingId ?: "custom_${UUID.randomUUID()}",
+            name = name,
+            primaryMuscleGroup = primaryMuscle,
+            secondaryMuscles = secondaryMuscles.mapNotNull { group ->
+                when (group) {
+                    BuilderMuscleGroup.ARMS -> MuscleGroup.BICEPS
+                    BuilderMuscleGroup.LEGS -> MuscleGroup.LEGS
+                    BuilderMuscleGroup.CHEST -> MuscleGroup.CHEST
+                    BuilderMuscleGroup.BACK -> MuscleGroup.BACK
+                    BuilderMuscleGroup.SHOULDERS -> MuscleGroup.SHOULDERS
+                    BuilderMuscleGroup.CORE -> MuscleGroup.CORE
+                }
+            }.filterNot { it == primaryMuscle }.distinct(),
+            equipment = equipment,
+            category = category,
+            instructions = subgroups.joinToString(", "),
+            trackingType = trackingType,
+            isFavorite = existing?.isFavorite ?: false,
+            isRecentlyUsed = existing?.isRecentlyUsed ?: false,
+            aliases = customMetrics,
+            primaryMuscles = primaryMuscles.map { it.displayName },
+            mechanics = existing?.mechanics ?: Mechanics.COMPOUND,
+            difficulty = existing?.difficulty ?: Difficulty.BEG,
+            isUnilateral = unilateral,
+            volumeMultiplier = if (unilateral) 2 else 1,
+            supports1RM = type == BuilderExerciseType.WEIGHTED,
+            defaultRestSec = existing?.defaultRestSec ?: 90,
+            howTo = existing?.howTo.orEmpty(),
+            commonMistakes = existing?.commonMistakes.orEmpty(),
+            breathingCue = existing?.breathingCue.orEmpty(),
+            alternativeIds = existing?.alternativeIds.orEmpty(),
+            isCustom = true,
+            equipmentLabel = selectedEquipment.takeIf { equipment == EquipmentCategory.OTHER }
+        )
     }
 
     private fun matchesMuscleCategory(muscleDisplayName: String, selectedCategory: String): Boolean {
@@ -190,4 +242,78 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
         return muscleDisplayName.equals(selectedCategory, ignoreCase = true)
     }
+}
+
+internal fun Exercise.toCustomBuilderState(): CustomBuilderUiState {
+    val builderType = when (trackingType) {
+        TrackingType.ASSISTED_BW_REPS -> BuilderExerciseType.ASSISTED
+        TrackingType.BW_REPS -> BuilderExerciseType.BODYWEIGHT
+        TrackingType.DURATION -> BuilderExerciseType.TIMED
+        TrackingType.CARDIO_RUN,
+        TrackingType.CARDIO_CYCLE,
+        TrackingType.CARDIO_SWIM,
+        TrackingType.CARDIO_ROW,
+        TrackingType.CARDIO_STAIRS,
+        TrackingType.CARDIO_HIIT,
+        TrackingType.WEIGHTED_DISTANCE -> BuilderExerciseType.DISTANCE
+        else -> if (equipment == EquipmentCategory.BODYWEIGHT) {
+            BuilderExerciseType.BODYWEIGHT
+        } else {
+            BuilderExerciseType.WEIGHTED
+        }
+    }
+    val primaryGroup = when (primaryMuscleGroup) {
+        MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> BuilderMuscleGroup.ARMS
+        MuscleGroup.LEGS, MuscleGroup.GLUTES -> BuilderMuscleGroup.LEGS
+        MuscleGroup.BACK -> BuilderMuscleGroup.BACK
+        MuscleGroup.SHOULDERS -> BuilderMuscleGroup.SHOULDERS
+        MuscleGroup.CORE -> BuilderMuscleGroup.CORE
+        else -> BuilderMuscleGroup.CHEST
+    }
+    val equipmentDisplayName = equipmentLabel ?: equipment.displayName
+    val equipmentOptions = (com.example.rowex.ui.exercises.builder.DEFAULT_BUILDER_EQUIPMENT_OPTIONS +
+        equipmentDisplayName).distinct()
+    val normalizedInstructions = instructions.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
+    return CustomBuilderUiState(
+        editingId = id,
+        name = name,
+        type = builderType,
+        bodyweightMode = when (trackingType) {
+            TrackingType.ASSISTED_BW_REPS -> BuilderBodyweightMode.ASSISTED
+            TrackingType.WEIGHT_REPS -> if (equipment == EquipmentCategory.BODYWEIGHT) BuilderBodyweightMode.ADDED else null
+            else -> BuilderBodyweightMode.PURE.takeIf { builderType == BuilderExerciseType.BODYWEIGHT }
+        },
+        metrics = when (builderType) {
+            BuilderExerciseType.WEIGHTED -> listOf(BuilderTrackingMetric.WEIGHT, BuilderTrackingMetric.REPS)
+            BuilderExerciseType.BODYWEIGHT -> if (trackingType == TrackingType.WEIGHT_REPS) {
+                listOf(BuilderTrackingMetric.REPS, BuilderTrackingMetric.WEIGHT)
+            } else {
+                listOf(BuilderTrackingMetric.REPS)
+            }
+            BuilderExerciseType.TIMED -> listOf(BuilderTrackingMetric.DURATION)
+            BuilderExerciseType.DISTANCE -> listOf(BuilderTrackingMetric.DISTANCE, BuilderTrackingMetric.DURATION)
+            BuilderExerciseType.ASSISTED -> listOf(BuilderTrackingMetric.REPS, BuilderTrackingMetric.ASSISTANCE)
+            BuilderExerciseType.OTHER -> listOf(BuilderTrackingMetric.REPS)
+        },
+        customMetrics = aliases,
+        primaryMuscles = setOf(primaryGroup),
+        secondaryMuscles = secondaryMuscles.mapNotNull { group ->
+            when (group) {
+                MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> BuilderMuscleGroup.ARMS
+                MuscleGroup.LEGS, MuscleGroup.GLUTES -> BuilderMuscleGroup.LEGS
+                MuscleGroup.BACK -> BuilderMuscleGroup.BACK
+                MuscleGroup.SHOULDERS -> BuilderMuscleGroup.SHOULDERS
+                MuscleGroup.CORE -> BuilderMuscleGroup.CORE
+                MuscleGroup.CHEST -> BuilderMuscleGroup.CHEST
+                else -> null
+            }
+        }.toSet() - primaryGroup,
+        subgroups = normalizedInstructions.toSet(),
+        equipmentOptions = equipmentOptions,
+        selectedEquipment = equipmentDisplayName,
+        showCustomEquipmentInput = equipment == EquipmentCategory.OTHER,
+        customEquipmentDraft = "",
+        unilateral = isUnilateral
+    )
 }

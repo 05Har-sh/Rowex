@@ -11,7 +11,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkoutPlanDao {
-    @Query("SELECT * FROM workout_plans WHERE isArchived = 0")
+    @Query(
+        """
+        SELECT DISTINCT p.* FROM workout_plans AS p
+        LEFT JOIN template_exercises AS te ON te.planId = p.id
+        WHERE p.isArchived = 0
+        """
+    )
     fun getAllWorkoutPlans(): Flow<List<WorkoutPlanEntity>>
 
     @Query("SELECT * FROM workout_plans WHERE id = :planId")
@@ -19,6 +25,9 @@ interface WorkoutPlanDao {
 
     @Query("SELECT * FROM template_exercises WHERE planId = :planId ORDER BY orderIndex ASC")
     suspend fun getTemplateExercisesForPlan(planId: String): List<TemplateExerciseEntity>
+
+    @Query("SELECT * FROM template_exercises ORDER BY planId, orderIndex")
+    suspend fun getAllTemplateExercises(): List<TemplateExerciseEntity>
 
     @Upsert
     suspend fun insertWorkoutPlan(plan: WorkoutPlanEntity)

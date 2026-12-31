@@ -17,6 +17,21 @@ data class HistoryUiState(
     val isLoading: Boolean = false
 )
 
+internal fun filterHistorySessions(
+    sessions: List<WorkoutSession>,
+    query: String,
+    fromEpochMs: Long? = null
+): List<WorkoutSession> {
+    val normalizedQuery = query.trim()
+    return sessions.filter { session ->
+        val matchesQuery = normalizedQuery.isEmpty() ||
+            session.name.contains(normalizedQuery, ignoreCase = true) ||
+            session.exercises.any { it.exerciseName.contains(normalizedQuery, ignoreCase = true) }
+        val matchesDate = fromEpochMs == null || session.startTimeEpochMs >= fromEpochMs
+        matchesQuery && matchesDate
+    }
+}
+
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val sessionRepository: WorkoutSessionRepository,

@@ -18,7 +18,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rowex.R
 import com.example.rowex.domain.model.WorkoutPlan
 import com.example.rowex.domain.model.WorkoutSession
 import com.example.rowex.ui.components.*
@@ -162,9 +166,10 @@ fun HomeScreen(
             item {
                 WeeklyGoalHeroCard(
                     completedCount = state.completedSessionsCountThisWeek,
-                    targetGoal = 4,
+                    targetGoal = state.userProfile.weeklyWorkoutGoal,
                     streakWeeks = state.streakWeeks,
                     nextRoutineName = state.recentPlans.firstOrNull()?.name ?: "Full Body Workout",
+                    onGoalChange = viewModel::updateWeeklyWorkoutGoal,
                     onStart = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         onStartEmptyWorkout()
@@ -261,12 +266,14 @@ fun HomeScreen(
 @Composable
 private fun WeeklyGoalHeroCard(
     completedCount: Int,
-    targetGoal: Int = 4,
+    targetGoal: Int,
     streakWeeks: Int,
     nextRoutineName: String,
+    onGoalChange: (Int) -> Unit,
     onStart: () -> Unit
 ) {
-    val progressRatio = (completedCount.toFloat() / targetGoal.toFloat()).coerceIn(0f, 1f)
+    val safeGoal = targetGoal.coerceIn(1, 7)
+    val progressRatio = (completedCount.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
 
     GlassCard(
         containerColor = RowexLavender,
@@ -297,7 +304,7 @@ private fun WeeklyGoalHeroCard(
                             strokeWidth = 5.dp
                         )
                         Text(
-                            text = "$completedCount/$targetGoal",
+                            text = "$completedCount/$safeGoal",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = RowexOnLavender
@@ -327,6 +334,25 @@ private fun WeeklyGoalHeroCard(
                             fontSize = 13.sp,
                             color = RowexOnLavender.copy(alpha = 0.72f)
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onGoalChange((safeGoal - 1).coerceAtLeast(1)) },
+                                enabled = safeGoal > 1
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.weekly_goal_decrease))
+                            }
+                            Text(
+                                text = stringResource(R.string.weekly_workouts_target),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = RowexOnLavender
+                            )
+                            IconButton(
+                                onClick = { onGoalChange((safeGoal + 1).coerceAtMost(7)) },
+                                enabled = safeGoal < 7
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.weekly_goal_increase))
+                            }
+                        }
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package com.example.rowex.ui.active
 
 import android.view.HapticFeedbackConstants
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -105,6 +106,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -125,12 +127,15 @@ import com.example.rowex.domain.model.SetType
 import com.example.rowex.domain.model.TrackingType
 import com.example.rowex.domain.model.WorkoutExercise
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.R
 import com.example.rowex.domain.model.WorkoutSet
+import com.example.rowex.domain.model.calculateSetVolumeKg
 import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.components.RowexLoadingState
 import com.example.rowex.ui.components.formatElapsedTimer
 import com.example.rowex.ui.components.formatWeight
+import com.example.rowex.ui.theme.GlassTokens
 import com.example.rowex.ui.theme.RowexAccent
 import com.example.rowex.ui.theme.RowexApricot
 import com.example.rowex.ui.theme.RowexBorder
@@ -139,6 +144,7 @@ import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexOnApricot
 import com.example.rowex.ui.theme.RowexSurface
+import com.example.rowex.ui.theme.RowexThemeTokens
 import com.example.rowex.ui.utils.displayDistanceToMeters
 import com.example.rowex.ui.utils.displayWeightToKg
 import com.example.rowex.ui.utils.distanceShortLabel
@@ -198,17 +204,17 @@ fun ActiveWorkoutScreen(
         mutableIntStateOf(profile.defaultRestSeconds.coerceAtLeast(15))
     }
 
-    var swCurrentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var swCurrentTime by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(timerState.swRunning) {
         if (timerState.swRunning) {
             while (timerState.swRunning) {
-                swCurrentTime = System.currentTimeMillis()
+                swCurrentTime = SystemClock.elapsedRealtime()
                 delay(100)
             }
         }
     }
     val swElapsedMs = if (timerState.swRunning) {
-        timerState.swAccumulatedMs + (swCurrentTime - timerState.swStartTimeMs)
+        timerState.swAccumulatedMs + (swCurrentTime - timerState.swStartElapsedRealtimeMs)
     } else {
         timerState.swAccumulatedMs
     }
@@ -223,14 +229,14 @@ fun ActiveWorkoutScreen(
     val session = state.session
     val completedSets = session?.exercises?.sumOf { ex ->
         val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
-        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickElapsedRealtimeMs) ?: 0
         if (isCardioOrDur && activeCardioSecs > 0 && ex.sets.none { it.isCompleted }) 1
         else ex.sets.count { it.isCompleted }
     } ?: 0
 
     val validCompletedSetsCount = session?.exercises?.sumOf { ex ->
         val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
-        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickElapsedRealtimeMs) ?: 0
         val setCount = ex.sets.count {
             it.isCompleted && (
                 (it.reps ?: 0) > 0 ||
@@ -244,10 +250,7 @@ fun ActiveWorkoutScreen(
     } ?: 0
 
     val volumeKg = session?.exercises.orEmpty().sumOf { exercise ->
-        val mult = exercise.volumeMultiplier.coerceAtLeast(1)
-        exercise.sets.filter { it.isCompleted && it.setType != SetType.WARMUP }.sumOf { set ->
-            (set.weightKg ?: 0.0) * (set.reps ?: 0) * mult
-        }
+        exercise.sets.sumOf { set -> calculateSetVolumeKg(exercise, set) }
     }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session?.id) {
@@ -261,7 +264,7 @@ fun ActiveWorkoutScreen(
 
     val emptySetsCount = session?.exercises?.sumOf { ex ->
         val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
-        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickElapsedRealtimeMs) ?: 0
         ex.sets.count { set ->
             !set.hasEntryData(ex.trackingType) &&
                 !(isCardioOrDur && activeCardioSecs > 0 && set.id == ex.sets.firstOrNull()?.id)
@@ -270,7 +273,7 @@ fun ActiveWorkoutScreen(
 
     val emptyExercisesCount = session?.exercises?.count { ex ->
         val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
-        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickEpochMs) ?: 0
+        val activeCardioSecs = timerState.cardioTimers[ex.id]?.currentElapsedSecs(timerState.tickElapsedRealtimeMs) ?: 0
         ex.sets.isEmpty() || (
             ex.sets.none { it.hasEntryData(ex.trackingType) } &&
                 !(isCardioOrDur && activeCardioSecs > 0)
@@ -347,7 +350,7 @@ fun ActiveWorkoutScreen(
                         IconButton(onClick = onWorkoutFinished) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Minimize Workout",
+                                contentDescription = stringResource(R.string.active_minimize_workout),
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -419,7 +422,7 @@ fun ActiveWorkoutScreen(
                             IconButton(onClick = { showClock = true }) {
                                 Icon(
                                     Icons.Default.Timer,
-                                    contentDescription = "Open timer and stopwatch",
+                                    contentDescription = stringResource(R.string.active_open_clock),
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -433,7 +436,7 @@ fun ActiveWorkoutScreen(
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.padding(end = 16.dp)
                             ) {
-                                Text("Finish", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.active_finish), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -693,7 +696,7 @@ fun ActiveWorkoutScreen(
                         weightUnit = weightUnit,
                         distanceUnit = distanceUnit,
                         cardioTimerState = timerState.cardioTimers[exercise.id],
-                        tickEpochMs = timerState.tickEpochMs,
+                        tickElapsedRealtimeMs = timerState.tickElapsedRealtimeMs,
                         isDragging = isDragging,
                         isSettling = isSettling,
                         translationY = visualTranslationY,
@@ -884,7 +887,7 @@ fun ActiveWorkoutScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = RowexOnAccent, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Add Exercise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                        Text(stringResource(R.string.active_add_exercise), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
                     }
                 }
 
@@ -951,9 +954,9 @@ fun ActiveWorkoutScreen(
 
     if (showDiscardDialog) {
         RowexConfirmDialog(
-            title = "Discard Workout?",
-            message = "Are you sure you want to discard this workout? All progress will be lost.",
-            confirmLabel = "Discard",
+            title = stringResource(R.string.active_discard_title),
+            message = stringResource(R.string.active_discard_message),
+            confirmLabel = stringResource(R.string.active_discard_action),
             isDestructive = true,
             onConfirm = {
                 viewModel.discardWorkout()
@@ -965,9 +968,9 @@ fun ActiveWorkoutScreen(
 
     if (showEmptyWorkoutDialog) {
         RowexConfirmDialog(
-            title = "Empty Workout",
-            message = "Add at least one completed set before finishing your workout.",
-            confirmLabel = "Add Exercise",
+            title = stringResource(R.string.active_empty_title),
+            message = stringResource(R.string.active_empty_message),
+            confirmLabel = stringResource(R.string.active_add_exercise),
             onConfirm = {
                 showEmptyWorkoutDialog = false
                 onAddExercise()
@@ -991,9 +994,9 @@ fun ActiveWorkoutScreen(
 
     exerciseToDelete?.let { exercise ->
         RowexConfirmDialog(
-            title = "Remove Exercise?",
-            message = "Remove \"${exercise.exerciseName}\" from this workout?",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.active_remove_exercise_title),
+            message = stringResource(R.string.active_remove_exercise_message, exercise.exerciseName),
+            confirmLabel = stringResource(R.string.active_remove),
             isDestructive = true,
             onConfirm = {
                 viewModel.removeExercise(exercise.id)
@@ -1043,19 +1046,21 @@ private fun UnfinishedSetsBottomSheet(
         append(" that won't be included in your workout history.")
     }
 
+    val spacing = RowexThemeTokens.spacing
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = RowexSurface,
+        containerColor = GlassTokens.Overlay.containerColor,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
+                    .padding(top = spacing.compact12, bottom = spacing.sm)
                     .width(38.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF525256))
+                    .height(spacing.xs)
+                    .clip(RoundedCornerShape(spacing.xxs))
+                    .background(RowexMuted.copy(alpha = 0.45f))
             )
         }
     ) {
@@ -1064,17 +1069,17 @@ private fun UnfinishedSetsBottomSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(top = 8.dp, bottom = 24.dp)
+                .padding(horizontal = spacing.lg)
+                .padding(top = spacing.sm, bottom = spacing.lg)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(spacing.xxxl)
                         .clip(CircleShape)
                         .background(RowexApricot),
                     contentAlignment = Alignment.Center
@@ -1091,39 +1096,36 @@ private fun UnfinishedSetsBottomSheet(
                     Text(
                         text = titleText,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(spacing.xxs))
                     Text(
                         text = subtitleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                         color = RowexApricot
                     )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(spacing.medium20))
 
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 22.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 color = RowexMuted
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(spacing.md))
 
             Text(
                 text = "Are you sure you want to finish this workout?",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(spacing.lg))
 
             Button(
                 onClick = onFinishWorkout,
@@ -1138,13 +1140,13 @@ private fun UnfinishedSetsBottomSheet(
             ) {
                 Text(
                     text = "Finish workout",
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = RowexOnAccent
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(spacing.compact12))
 
             Button(
                 onClick = onDismiss,
@@ -1160,7 +1162,7 @@ private fun UnfinishedSetsBottomSheet(
             ) {
                 Text(
                     text = "Go back",
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -1211,7 +1213,7 @@ private fun ActiveExerciseCard(
     weightUnit: String,
     distanceUnit: String,
     cardioTimerState: CardioTimerState?,
-    tickEpochMs: Long,
+    tickElapsedRealtimeMs: Long,
     isDragging: Boolean = false,
     isSettling: Boolean = false,
     translationY: Float = 0f,
@@ -1284,7 +1286,7 @@ private fun ActiveExerciseCard(
                 if (showNote) {
                     Icon(
                         imageVector = Icons.Default.NoteAdd,
-                        contentDescription = "Has note",
+                        contentDescription = stringResource(R.string.active_note_available),
                         tint = RowexAccent,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1315,7 +1317,7 @@ private fun ActiveExerciseCard(
 
                 Box {
                     IconButton(onClick = { showOverflowMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = RowexMuted)
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.active_options), tint = RowexMuted)
                     }
                     DropdownMenu(
                         expanded = showOverflowMenu,
@@ -1337,7 +1339,7 @@ private fun ActiveExerciseCard(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Plate Calculator") },
+                                text = { Text(stringResource(R.string.active_plate_calculator)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     val firstKg = exercise.sets.firstOrNull()?.weightKg ?: 60.0
@@ -1346,7 +1348,7 @@ private fun ActiveExerciseCard(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Remove Exercise", color = Color(0xFFFF3B30)) },
+                            text = { Text(stringResource(R.string.active_remove), color = Color(0xFFFF3B30)) },
                             onClick = {
                                 showOverflowMenu = false
                                 onRequestRemove()
@@ -1374,7 +1376,7 @@ private fun ActiveExerciseCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DragIndicator,
-                        contentDescription = "Reorder Exercise",
+                        contentDescription = stringResource(R.string.active_reorder_exercise),
                         tint = if (isDragging) RowexAccent else RowexMuted,
                         modifier = Modifier.size(22.dp)
                     )
@@ -1390,7 +1392,7 @@ private fun ActiveExerciseCard(
                     noteText = it
                     onNoteChanged(it)
                 },
-                placeholder = { Text("Add exercise note...", color = Color(0x66FFFFFF)) },
+                placeholder = { Text(stringResource(R.string.active_exercise_note_hint), color = Color(0x66FFFFFF)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -1417,7 +1419,7 @@ private fun ActiveExerciseCard(
                     previousSet = previousSets.firstOrNull(),
                     distanceUnit = distanceUnit,
                     timerState = cardioTimerState,
-                    tickEpochMs = tickEpochMs,
+                    tickElapsedRealtimeMs = tickElapsedRealtimeMs,
                     onToggleTimer = onToggleCardioTimer,
                     onUpdateCardioSet = { durSecs, distM, rpe, inclinePct, avgWatts, laps, floors, rounds, completed ->
                         onUpdateCardioSet(primarySet, durSecs, distM, rpe, inclinePct, avgWatts, laps, floors, rounds, completed)
@@ -1469,7 +1471,7 @@ private fun ActiveExerciseCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Set", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.active_add_set), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         } else {
@@ -1521,7 +1523,7 @@ private fun ActiveExerciseCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Set", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.active_add_set), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -1535,12 +1537,12 @@ private fun CardioActivityRow(
     previousSet: WorkoutSet?,
     distanceUnit: String,
     timerState: CardioTimerState?,
-    tickEpochMs: Long,
+    tickElapsedRealtimeMs: Long,
     onToggleTimer: () -> Unit,
     onUpdateCardioSet: (Int?, Double?, Float?, Float?, Int?, Int?, Int?, Int?, Boolean) -> Unit
 ) {
     val isRunning = timerState?.isRunning == true
-    val elapsedSecs = timerState?.currentElapsedSecs(tickEpochMs) ?: (set.durationSeconds ?: 0)
+    val elapsedSecs = timerState?.currentElapsedSecs(tickElapsedRealtimeMs) ?: (set.durationSeconds ?: 0)
     val distLabel = distanceShortLabel(distanceUnit)
 
     var distanceText by remember(set.id) {
@@ -1666,7 +1668,7 @@ private fun CardioActivityRow(
                         ) {
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = "Complete cardio set",
+                                contentDescription = stringResource(R.string.active_complete_cardio_set),
                                 tint = if (set.isCompleted) RowexOnAccent else RowexMuted
                             )
                         }
@@ -1827,7 +1829,7 @@ private fun DurationSetRow(
             ) {
                 Icon(
                     Icons.Default.Check,
-                    contentDescription = "Complete set",
+                    contentDescription = stringResource(R.string.active_complete_set),
                     tint = if (set.isCompleted) RowexOnAccent else RowexMuted
                 )
             }
@@ -2040,7 +2042,7 @@ private fun ActiveSetRow(
             ) {
                 Icon(
                     Icons.Default.Check,
-                    contentDescription = "Complete set",
+                    contentDescription = stringResource(R.string.active_complete_set),
                     tint = if (set.isCompleted) RowexOnAccent else RowexMuted
                 )
             }
@@ -2142,10 +2144,10 @@ private fun SaveWorkoutScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.active_close), tint = Color.White)
                     }
                 },
-                title = { Text("Save Workout", textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.active_save_title), textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111111))
             )
         }
@@ -2167,8 +2169,8 @@ private fun SaveWorkoutScreen(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Workout Name", color = RowexMuted) },
-                        placeholder = { Text("e.g. Chest & Shoulders", color = Color(0x66FFFFFF)) },
+                        label = { Text(stringResource(R.string.active_workout_name), color = RowexMuted) },
+                        placeholder = { Text(stringResource(R.string.active_workout_name_hint), color = Color(0x66FFFFFF)) },
                         textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
                         shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -2186,8 +2188,8 @@ private fun SaveWorkoutScreen(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Session Notes", color = RowexMuted) },
-                        placeholder = { Text("How did your workout go?", color = Color(0x66FFFFFF)) },
+                        label = { Text(stringResource(R.string.active_session_notes), color = RowexMuted) },
+                        placeholder = { Text(stringResource(R.string.active_session_notes_hint), color = Color(0x66FFFFFF)) },
                         shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = RowexSurface,
@@ -2222,7 +2224,7 @@ private fun SaveWorkoutScreen(
 
                 if (session.exercises.isNotEmpty()) {
                     item {
-                        Text("Exercise Summary", color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.active_exercise_summary), color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     items(session.exercises) { ex ->
                         val isCardioOrDur = ex.trackingType.name.startsWith("CARDIO") || ex.trackingType == TrackingType.DURATION
@@ -2270,7 +2272,7 @@ private fun SaveWorkoutScreen(
                     .height(54.dp),
                 enabled = title.isNotBlank()
             ) {
-                Text("Save Workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                Text(stringResource(R.string.active_save_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
             }
         }
     }
@@ -2323,7 +2325,7 @@ private fun WorkoutCompleteScreen(
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp)
                 ) {
-                    Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+                    Text(stringResource(R.string.active_done), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RowexOnAccent)
                 }
             }
         ) { padding ->
@@ -2332,7 +2334,7 @@ private fun WorkoutCompleteScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(28.dp))
-                Text("Good job!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.active_good_job), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
                     "Workout saved",
                     style = MaterialTheme.typography.bodyLarge,
@@ -2454,7 +2456,7 @@ private fun RestTimerSheet(
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f).height(50.dp)
                     ) {
-                        Text("Start Timer", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.active_start_timer), fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Button(
@@ -2463,7 +2465,7 @@ private fun RestTimerSheet(
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f).height(50.dp)
                     ) {
-                        Text("Pause", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.active_pause), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -2517,7 +2519,7 @@ private fun ClockSheet(
                         .clickable { selectedTab = 0 },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Stopwatch", color = if (selectedTab == 0) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.active_stopwatch), color = if (selectedTab == 0) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
                 }
 
                 Box(
@@ -2529,7 +2531,7 @@ private fun ClockSheet(
                         .clickable { selectedTab = 1 },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Timer", color = if (selectedTab == 1) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.active_timer), color = if (selectedTab == 1) RowexOnAccent else Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -2565,7 +2567,7 @@ private fun ClockSheet(
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f).height(50.dp)
                     ) {
-                        Text("Reset", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.active_reset), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -2617,215 +2619,7 @@ private fun ClockSheet(
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f).height(50.dp)
                     ) {
-                        Text("Reset", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private enum class ConfettiShape {
-    RECTANGLE,
-    CIRCLE,
-    RIBBON
-}
-
-private class ConfettiParticle(
-    val initialXRatio: Float,
-    val initialYPx: Float,
-    val vx: Float,
-    val vy: Float,
-    val sizePx: Float,
-    val color: Color,
-    val shape: ConfettiShape,
-    val rotationSpeed: Float,
-    val swaySpeed: Float,
-    val swayAmount: Float,
-    val maxLifeSecs: Float,
-    val delaySecs: Float
-) {
-    var x = 0f
-    var y = 0f
-    var currentVy = vy
-    var rotation = 0f
-    var flipAngle = 0f
-    var ageSecs = 0f
-    var alpha = 1f
-    var isAlive = true
-
-    fun update(dt: Float, gravity: Float, canvasWidth: Float, canvasHeight: Float) {
-        if (!isAlive) return
-        ageSecs += dt
-        if (ageSecs < delaySecs) return
-
-        val activeTime = ageSecs - delaySecs
-        currentVy += gravity * dt
-        y += currentVy * dt
-
-        val sway = kotlin.math.sin(activeTime * swaySpeed) * swayAmount
-        x += (vx + sway) * dt
-        if (canvasWidth > 0f) {
-            val currentX = initialXRatio * canvasWidth + x
-            val clampedX = currentX.coerceIn(-20f, canvasWidth + 20f)
-            x = clampedX - initialXRatio * canvasWidth
-        }
-
-        rotation += rotationSpeed * dt
-        flipAngle += (rotationSpeed * 1.5f) * dt
-
-        val totalActiveDuration = maxLifeSecs - delaySecs
-        val lifeRatio = if (totalActiveDuration > 0f) activeTime / totalActiveDuration else 1f
-        val currentPosY = initialYPx + y
-        val heightRatio = if (canvasHeight > 0f) currentPosY / canvasHeight else 0f
-
-        val lifeAlpha = (1f - ((lifeRatio - 0.7f) / 0.3f)).coerceIn(0f, 1f)
-        val heightAlpha = (1f - ((heightRatio - 0.75f) / 0.25f)).coerceIn(0f, 1f)
-
-        alpha = minOf(lifeAlpha, heightAlpha)
-
-        if (activeTime >= totalActiveDuration || currentPosY > canvasHeight + 60f || alpha <= 0f) {
-            isAlive = false
-        }
-    }
-}
-
-@Composable
-private fun CelebratoryConfettiOverlay(
-    sessionId: String,
-    modifier: Modifier = Modifier
-) {
-    var hasPlayedConfetti by rememberSaveable(sessionId) { mutableStateOf(false) }
-    if (hasPlayedConfetti) return
-
-    var isAnimating by remember { mutableStateOf(true) }
-    val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
-
-    LaunchedEffect(sessionId) {
-        try {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        } catch (_: Exception) {}
-    }
-
-    if (!isAnimating) return
-
-    val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-
-    val particles = remember(density) {
-        val palette = listOf(
-            RowexAccent,       // Lime Accent
-            Color(0xFF38BDF8), // Cyan / Light Blue
-            Color(0xFFFFD60A), // Gold / Yellow
-            Color(0xFF22C55E), // Vibrant Green
-            Color(0xFFBF5AF2), // Purple
-            Color(0xFFFF9F0A), // Orange
-            Color(0xFFFF375F), // Pink
-            Color(0xFFA3E635)  // Electric Lime
-        )
-        val shapes = ConfettiShape.entries
-        val random = java.util.Random()
-
-        List(100) {
-            val shape = shapes[random.nextInt(shapes.size)]
-            val baseDp = when (shape) {
-                ConfettiShape.CIRCLE -> random.nextFloat() * 6f + 8f
-                ConfettiShape.RECTANGLE -> random.nextFloat() * 8f + 10f
-                ConfettiShape.RIBBON -> random.nextFloat() * 10f + 12f
-            }
-            val sizePx = with(density) { baseDp.dp.toPx() }
-            ConfettiParticle(
-                initialXRatio = random.nextFloat(),
-                initialYPx = -random.nextFloat() * 100f - 10f,
-                vx = (random.nextFloat() - 0.5f) * 220f,
-                vy = random.nextFloat() * 200f + 150f,
-                sizePx = sizePx,
-                color = palette[random.nextInt(palette.size)],
-                shape = shape,
-                rotationSpeed = (random.nextFloat() - 0.5f) * 540f,
-                swaySpeed = random.nextFloat() * 6f + 3f,
-                swayAmount = random.nextFloat() * 50f + 25f,
-                maxLifeSecs = random.nextFloat() * 1.0f + 2.5f,
-                delaySecs = random.nextFloat() * 0.4f
-            )
-        }
-    }
-
-    LaunchedEffect(isAnimating) {
-        if (isAnimating) {
-            var lastTimeNanos = 0L
-            var allFinished = false
-            while (!allFinished) {
-                withFrameNanos { frameTimeNanos ->
-                    if (lastTimeNanos != 0L) {
-                        val dt = ((frameTimeNanos - lastTimeNanos) / 1_000_000_000f).coerceAtMost(0.05f)
-                        var activeCount = 0
-                        for (p in particles) {
-                            p.update(
-                                dt = dt,
-                                gravity = 450f,
-                                canvasWidth = screenWidthPx,
-                                canvasHeight = screenHeightPx
-                            )
-                            if (p.isAlive) activeCount++
-                        }
-                        if (activeCount == 0) {
-                            allFinished = true
-                        }
-                    }
-                    lastTimeNanos = frameTimeNanos
-                }
-            }
-            hasPlayedConfetti = true
-            isAnimating = false
-        }
-    }
-
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val width = size.width
-
-        for (p in particles) {
-            if (!p.isAlive || p.ageSecs < p.delaySecs) continue
-
-            val posX = p.initialXRatio * width + p.x
-            val posY = p.initialYPx + p.y
-
-            val pAlpha = p.alpha.coerceIn(0f, 1f)
-            if (pAlpha <= 0f) continue
-
-            val drawColor = p.color.copy(alpha = p.color.alpha * pAlpha)
-            val flipScaleY = kotlin.math.cos(Math.toRadians(p.flipAngle.toDouble())).toFloat()
-
-            withTransform({
-                translate(left = posX, top = posY)
-                rotate(degrees = p.rotation)
-                scale(scaleX = 1f, scaleY = flipScaleY)
-            }) {
-                when (p.shape) {
-                    ConfettiShape.CIRCLE -> {
-                        drawCircle(
-                            color = drawColor,
-                            radius = p.sizePx / 2f
-                        )
-                    }
-                    ConfettiShape.RECTANGLE -> {
-                        drawRect(
-                            color = drawColor,
-                            topLeft = Offset(-p.sizePx / 2f, -p.sizePx / 2f),
-                            size = Size(p.sizePx, p.sizePx * 0.7f)
-                        )
-                    }
-                    ConfettiShape.RIBBON -> {
-                        drawRoundRect(
-                            color = drawColor,
-                            topLeft = Offset(-p.sizePx / 2f, -p.sizePx * 0.25f),
-                            size = Size(p.sizePx * 1.6f, p.sizePx * 0.5f),
-                            cornerRadius = CornerRadius(p.sizePx * 0.2f, p.sizePx * 0.2f)
-                        )
+                        Text(stringResource(R.string.active_reset), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -63,22 +63,26 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rowex.R
 import com.example.rowex.domain.model.Exercise
 import com.example.rowex.ui.components.GlassCard
 import com.example.rowex.ui.components.LimeFilterChip
 import com.example.rowex.ui.components.RowexBadge
 import com.example.rowex.ui.components.RowexLoadingState
+import com.example.rowex.ui.components.RowexConfirmDialog
 import com.example.rowex.ui.theme.RowexAccent
 import com.example.rowex.ui.theme.RowexBorder
 import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexSurface
 import com.example.rowex.ui.utils.formatPlural
+import com.example.rowex.ui.exercises.builder.CustomBuilderUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +99,8 @@ fun ExerciseLibraryScreen(
     var showEquipmentSheet by remember { mutableStateOf(false) }
     var showCreateCustomSheet by remember { mutableStateOf(false) }
     var selectedExerciseForDetail by remember { mutableStateOf<Exercise?>(null) }
+    var exerciseToEdit by remember { mutableStateOf<Exercise?>(null) }
+    var exerciseToDelete by remember { mutableStateOf<Exercise?>(null) }
     val selectedIds = remember { mutableStateListOf<String>() }
 
     fun finishSelection() {
@@ -597,10 +603,15 @@ fun ExerciseLibraryScreen(
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             com.example.rowex.ui.exercises.builder.CustomExerciseBuilderScreen(
-                onDismiss = { showCreateCustomSheet = false },
-                onSaveExercise = { builderState ->
-                    viewModel.createCustomExercise(builderState)
+                initialState = exerciseToEdit?.toCustomBuilderState() ?: CustomBuilderUiState(),
+                onDismiss = {
                     showCreateCustomSheet = false
+                    exerciseToEdit = null
+                },
+                onSaveExercise = { builderState ->
+                    viewModel.saveCustomExercise(builderState)
+                    showCreateCustomSheet = false
+                    exerciseToEdit = null
                 }
             )
         }
@@ -612,7 +623,34 @@ fun ExerciseLibraryScreen(
             onToggleFavorite = {
                 viewModel.toggleFavorite(exercise.id, exercise.isFavorite)
             },
+            onEditCustom = if (exercise.isCustom) {
+                {
+                    selectedExerciseForDetail = null
+                    exerciseToEdit = exercise
+                    showCreateCustomSheet = true
+                }
+            } else null,
+            onDeleteCustom = if (exercise.isCustom) {
+                {
+                    selectedExerciseForDetail = null
+                    exerciseToDelete = exercise
+                }
+            } else null,
             onDismiss = { selectedExerciseForDetail = null }
+        )
+    }
+
+    exerciseToDelete?.let { exercise ->
+        RowexConfirmDialog(
+            title = stringResource(R.string.delete_custom_exercise_title),
+            message = stringResource(R.string.delete_custom_exercise_message, exercise.name),
+            confirmLabel = stringResource(R.string.action_delete),
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteCustomExercise(exercise.id)
+                exerciseToDelete = null
+            },
+            onDismiss = { exerciseToDelete = null }
         )
     }
 }

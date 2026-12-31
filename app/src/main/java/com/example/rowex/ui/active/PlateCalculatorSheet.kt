@@ -68,9 +68,10 @@ fun PlateCalculatorSheet(
     val isLbs = weightUnit == "lbs"
     val defaultDisplayBar = remember(isLbs, defaultBarKg) {
         if (isLbs) {
+            val displayWeight = kgToDisplayWeight(defaultBarKg, weightUnit)
             when {
-                defaultBarKg <= 10.5 -> 25.0
-                defaultBarKg <= 16.0 -> 35.0
+                displayWeight <= 30.0 -> 25.0
+                displayWeight <= 40.0 -> 35.0
                 else -> 45.0
             }
         } else {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.rowex.domain.model.UserProfile
+import com.example.rowex.domain.model.usernameFromName
 import com.example.rowex.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         val BIO = stringPreferencesKey("bio")
         val LINK = stringPreferencesKey("link")
         val TOP_GOAL = stringPreferencesKey("top_goal")
+        val WEEKLY_WORKOUT_GOAL = intPreferencesKey("weekly_workout_goal")
         val GENDER = stringPreferencesKey("gender")
         val BIRTHDAY_DAY = intPreferencesKey("birthday_day")
         val BIRTHDAY_MONTH = stringPreferencesKey("birthday_month")
@@ -66,6 +68,7 @@ class UserPreferencesRepositoryImpl @Inject constructor(
                 bio = prefs[PreferencesKeys.BIO] ?: "",
                 link = prefs[PreferencesKeys.LINK] ?: "",
                 topGoal = prefs[PreferencesKeys.TOP_GOAL] ?: "",
+                weeklyWorkoutGoal = prefs[PreferencesKeys.WEEKLY_WORKOUT_GOAL] ?: 4,
                 gender = prefs[PreferencesKeys.GENDER] ?: "",
                 birthdayDay = prefs[PreferencesKeys.BIRTHDAY_DAY] ?: 0,
                 birthdayMonth = prefs[PreferencesKeys.BIRTHDAY_MONTH] ?: "",
@@ -93,10 +96,11 @@ class UserPreferencesRepositoryImpl @Inject constructor(
             prefs[PreferencesKeys.IS_ONBOARDING_COMPLETED] = profile.isOnboardingCompleted
             prefs[PreferencesKeys.NAME] = profile.name
             prefs[PreferencesKeys.AGE] = profile.age
-            prefs[PreferencesKeys.USERNAME] = if (profile.username.isNotBlank()) profile.username else profile.name.lowercase().replace(" ", "") + "0012"
+            prefs[PreferencesKeys.USERNAME] = profile.username.ifBlank { usernameFromName(profile.name) }
             prefs[PreferencesKeys.BIO] = profile.bio
             prefs[PreferencesKeys.LINK] = profile.link
             prefs[PreferencesKeys.TOP_GOAL] = profile.topGoal
+            prefs[PreferencesKeys.WEEKLY_WORKOUT_GOAL] = profile.weeklyWorkoutGoal.coerceIn(1, 7)
             prefs[PreferencesKeys.GENDER] = profile.gender
             prefs[PreferencesKeys.BIRTHDAY_DAY] = profile.birthdayDay
             prefs[PreferencesKeys.BIRTHDAY_MONTH] = profile.birthdayMonth
@@ -128,8 +132,14 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     override suspend fun updateName(name: String) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.NAME] = name
-            val username = name.lowercase().replace(" ", "") + "0012"
+            val username = usernameFromName(name)
             prefs[PreferencesKeys.USERNAME] = username
+        }
+    }
+
+    override suspend fun updateWeeklyWorkoutGoal(goal: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.WEEKLY_WORKOUT_GOAL] = goal.coerceIn(1, 7)
         }
     }
 

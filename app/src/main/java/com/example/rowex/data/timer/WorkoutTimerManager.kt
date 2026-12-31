@@ -11,9 +11,11 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.rowex.MainActivity
@@ -34,12 +36,12 @@ import javax.inject.Singleton
 
 data class CardioTimerState(
     val isRunning: Boolean = false,
-    val startedAtMs: Long = 0L,
+    val startedElapsedRealtimeMs: Long = 0L,
     val accumulatedSecs: Int = 0
 ) {
-    fun currentElapsedSecs(nowMs: Long = System.currentTimeMillis()): Int {
+    fun currentElapsedSecs(nowElapsedRealtimeMs: Long = SystemClock.elapsedRealtime()): Int {
         return if (isRunning) {
-            accumulatedSecs + ((nowMs - startedAtMs) / 1000L).toInt().coerceAtLeast(0)
+            accumulatedSecs + ((nowElapsedRealtimeMs - startedElapsedRealtimeMs) / 1000L).toInt().coerceAtLeast(0)
         } else {
             accumulatedSecs
         }
@@ -51,19 +53,19 @@ data class GlobalTimerState(
     val restDurationSecs: Int = 90,
     val restRemainingSecs: Int = 0,
     val restRunning: Boolean = false,
-    val restStartedAtMs: Long = 0L,
+    val restStartedElapsedRealtimeMs: Long = 0L,
 
     val swRunning: Boolean = false,
-    val swStartTimeMs: Long = 0L,
+    val swStartElapsedRealtimeMs: Long = 0L,
     val swAccumulatedMs: Long = 0L,
 
     val timerTargetSecs: Int = 180,
     val timerRemainingSecs: Int = 180,
     val timerRunning: Boolean = false,
-    val timerStartedAtMs: Long = 0L,
+    val timerStartedElapsedRealtimeMs: Long = 0L,
 
     val cardioTimers: Map<String, CardioTimerState> = emptyMap(),
-    val tickEpochMs: Long = System.currentTimeMillis()
+    val tickElapsedRealtimeMs: Long = SystemClock.elapsedRealtime()
 )
 
 @Singleton
@@ -92,13 +94,13 @@ class WorkoutTimerManager @Inject constructor(
         scope.launch {
             while (true) {
                 val current = _timerState.value
-                val now = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
 
                 var newRestRem = current.restRemainingSecs
                 var newRestRun = current.restRunning
                 var restJustFinished = false
                 if (current.restRunning) {
-                    val elapsed = ((now - current.restStartedAtMs) / 1000).toInt()
+                    val elapsed = ((now - current.restStartedElapsedRealtimeMs) / 1000).toInt()
                     newRestRem = (current.restDurationSecs - elapsed).coerceAtLeast(0)
                     if (newRestRem == 0) {
                         newRestRun = false
@@ -110,7 +112,7 @@ class WorkoutTimerManager @Inject constructor(
                 var newTimerRun = current.timerRunning
                 var countdownJustFinished = false
                 if (current.timerRunning) {
-                    val elapsed = ((now - current.timerStartedAtMs) / 1000).toInt()
+                    val elapsed = ((now - current.timerStartedElapsedRealtimeMs) / 1000).toInt()
                     newTimerRem = (current.timerTargetSecs - elapsed).coerceAtLeast(0)
                     if (newTimerRem == 0) {
                         newTimerRun = false
@@ -133,7 +135,7 @@ class WorkoutTimerManager @Inject constructor(
                         restRunning = newRestRun,
                         timerRemainingSecs = newTimerRem,
                         timerRunning = newTimerRun,
-                        tickEpochMs = now
+                        tickElapsedRealtimeMs = now
                     )
                 }
 
@@ -188,17 +190,28 @@ class WorkoutTimerManager @Inject constructor(
         try {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            if (uri == null) throw IllegalStateException("No notification or alarm tone is available")
             val ringtone = RingtoneManager.getRingtone(context, uri)
-            if (ringtone != null) {
-                ringtone.play()
-                return
-            }
-        } catch (_: Exception) {
+                ?: throw IllegalStateException("The default notification tone could not be loaded")
+            ringtone.play()
+            return
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not play the configured timer alert tone; using a fallback", exception)
         }
-        try {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
-        } catch (_: Exception) {
+
+        scope.launch {
+            var toneGenerator: ToneGenerator? = null
+            try {
+                toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+                if (!toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)) {
+                    Log.w(TAG, "The fallback timer alert tone could not be started")
+                }
+                delay(400)
+            } catch (exception: Exception) {
+                Log.e(TAG, "Could not play the fallback timer alert tone", exception)
+            } finally {
+                toneGenerator?.release()
+            }
         }
     }
 
@@ -217,7 +230,8 @@ class WorkoutTimerManager @Inject constructor(
                     v?.vibrate(pattern, -1)
                 }
             }
-        } catch (_: Exception) {
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not trigger timer vibration", exception)
         }
     }
 
@@ -248,7 +262,8 @@ class WorkoutTimerManager @Inject constructor(
                 .setContentIntent(contentIntent)
                 .build()
             nm.notify(REST_ALERT_NOTIFICATION_ID, notif)
-        } catch (_: Exception) {
+        } catch (exception: Exception) {
+            Log.e(TAG, "Could not post timer completion notification", exception)
         }
     }
 
@@ -262,19 +277,19 @@ class WorkoutTimerManager @Inject constructor(
 
     fun startRestTimer(exerciseName: String, durationSecs: Int) {
         val safeDuration = durationSecs.coerceAtLeast(1)
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         _timerState.value = _timerState.value.copy(
             restExerciseName = exerciseName,
             restDurationSecs = safeDuration,
             restRemainingSecs = safeDuration,
-            restStartedAtMs = now,
+            restStartedElapsedRealtimeMs = now,
             restRunning = true
         )
     }
 
     fun adjustRestTimer(seconds: Int) {
         val current = _timerState.value
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val newRem = (current.restRemainingSecs + seconds).coerceAtLeast(0)
         val newDur = current.restDurationSecs.coerceAtLeast(newRem)
         val newStarted = now - ((newDur - newRem) * 1000L)
@@ -282,20 +297,20 @@ class WorkoutTimerManager @Inject constructor(
         _timerState.value = current.copy(
             restDurationSecs = newDur,
             restRemainingSecs = newRem,
-            restStartedAtMs = newStarted,
+            restStartedElapsedRealtimeMs = newStarted,
             restRunning = newRem > 0
         )
     }
 
     fun toggleRestTimer() {
         val current = _timerState.value
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val nextRunning = !current.restRunning
-        val newStarted = if (nextRunning) now - ((current.restDurationSecs - current.restRemainingSecs) * 1000L) else current.restStartedAtMs
+        val newStarted = if (nextRunning) now - ((current.restDurationSecs - current.restRemainingSecs) * 1000L) else current.restStartedElapsedRealtimeMs
 
         _timerState.value = current.copy(
             restRunning = nextRunning,
-            restStartedAtMs = newStarted
+            restStartedElapsedRealtimeMs = newStarted
         )
     }
 
@@ -308,19 +323,19 @@ class WorkoutTimerManager @Inject constructor(
 
     fun toggleStopwatch() {
         val current = _timerState.value
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (current.swRunning) {
-            val acc = current.swAccumulatedMs + (now - current.swStartTimeMs)
+            val acc = current.swAccumulatedMs + (now - current.swStartElapsedRealtimeMs)
             _timerState.value = current.copy(swRunning = false, swAccumulatedMs = acc)
         } else {
-            _timerState.value = current.copy(swRunning = true, swStartTimeMs = now)
+            _timerState.value = current.copy(swRunning = true, swStartElapsedRealtimeMs = now)
         }
     }
 
     fun resetStopwatch() {
         _timerState.value = _timerState.value.copy(
             swRunning = false,
-            swStartTimeMs = 0L,
+            swStartElapsedRealtimeMs = 0L,
             swAccumulatedMs = 0L
         )
     }
@@ -335,7 +350,7 @@ class WorkoutTimerManager @Inject constructor(
 
     fun toggleTimer() {
         val current = _timerState.value
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (current.timerRunning) {
             _timerState.value = current.copy(timerRunning = false)
         } else {
@@ -343,7 +358,7 @@ class WorkoutTimerManager @Inject constructor(
             val started = now - ((current.timerTargetSecs - rem) * 1000L)
             _timerState.value = current.copy(
                 timerRemainingSecs = rem,
-                timerStartedAtMs = started,
+                timerStartedElapsedRealtimeMs = started,
                 timerRunning = true
             )
         }
@@ -364,7 +379,7 @@ class WorkoutTimerManager @Inject constructor(
             if (!currentMap.containsKey(exerciseId)) {
                 currentMap[exerciseId] = CardioTimerState(
                     isRunning = false,
-                    startedAtMs = 0L,
+                    startedElapsedRealtimeMs = 0L,
                     accumulatedSecs = persistedSecs.coerceAtLeast(0)
                 )
                 changed = true
@@ -376,29 +391,29 @@ class WorkoutTimerManager @Inject constructor(
     }
 
     fun toggleCardioTimer(workoutExerciseId: String): Int {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val currentMap = _timerState.value.cardioTimers.toMutableMap()
         val existing = currentMap[workoutExerciseId] ?: CardioTimerState()
         val updated = if (existing.isRunning) {
             val totalSecs = existing.currentElapsedSecs(now)
-            CardioTimerState(isRunning = false, startedAtMs = 0L, accumulatedSecs = totalSecs)
+            CardioTimerState(isRunning = false, startedElapsedRealtimeMs = 0L, accumulatedSecs = totalSecs)
         } else {
-            CardioTimerState(isRunning = true, startedAtMs = now, accumulatedSecs = existing.accumulatedSecs)
+            CardioTimerState(isRunning = true, startedElapsedRealtimeMs = now, accumulatedSecs = existing.accumulatedSecs)
         }
         currentMap[workoutExerciseId] = updated
-        _timerState.value = _timerState.value.copy(cardioTimers = currentMap, tickEpochMs = now)
+        _timerState.value = _timerState.value.copy(cardioTimers = currentMap, tickElapsedRealtimeMs = now)
         return updated.accumulatedSecs
     }
 
     fun setCardioSeconds(workoutExerciseId: String, seconds: Int) {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val currentMap = _timerState.value.cardioTimers.toMutableMap()
         val existing = currentMap[workoutExerciseId] ?: CardioTimerState()
         currentMap[workoutExerciseId] = existing.copy(
-            startedAtMs = if (existing.isRunning) now else 0L,
+            startedElapsedRealtimeMs = if (existing.isRunning) now else 0L,
             accumulatedSecs = seconds.coerceAtLeast(0)
         )
-        _timerState.value = _timerState.value.copy(cardioTimers = currentMap, tickEpochMs = now)
+        _timerState.value = _timerState.value.copy(cardioTimers = currentMap, tickElapsedRealtimeMs = now)
     }
 
     fun getCardioElapsedSecs(workoutExerciseId: String): Int {
@@ -410,6 +425,7 @@ class WorkoutTimerManager @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "WorkoutTimerManager"
         const val REST_ALERT_CHANNEL_ID = "rowex_rest_alerts"
         const val REST_ALERT_NOTIFICATION_ID = 9002
     }

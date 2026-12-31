@@ -40,8 +40,20 @@ class ExerciseRepositoryImpl @Inject constructor(
         exerciseDao.updateFavoriteStatus(exerciseId, isFavorite)
     }
 
-    override suspend fun insertExercise(exercise: ExerciseEntity) {
-        exerciseDao.insertExercise(exercise)
+    override suspend fun insertExercise(exercise: Exercise) {
+        exerciseDao.insertExercise(exercise.toEntity())
+    }
+
+    override suspend fun deleteCustomExercise(exerciseId: String) {
+        exerciseDao.deleteCustomExercise(exerciseId)
+    }
+
+    override suspend fun deleteCustomExercises() {
+        exerciseDao.deleteCustomExercises()
+    }
+
+    override suspend fun resetExerciseUserFlags() {
+        exerciseDao.resetExerciseUserFlags()
     }
 
     private fun ExerciseEntity.toDomain(): Exercise {
@@ -56,7 +68,16 @@ class ExerciseRepositoryImpl @Inject constructor(
             }
         }
         val primary = parseMuscleGroup(primaryMuscleGroup, priMusclesList)
-        val eq = try { EquipmentCategory.valueOf(equipment.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { EquipmentCategory.BARBELL }
+        val normalizedEquipment = equipment.trim().uppercase().replace(" ", "_").replace("-", "_")
+        val eq = when (normalizedEquipment) {
+            "BANDS" -> EquipmentCategory.RESISTANCE_BAND
+            "NONE" -> EquipmentCategory.BODYWEIGHT
+            else -> try {
+                EquipmentCategory.valueOf(normalizedEquipment)
+            } catch (e: Exception) {
+                EquipmentCategory.OTHER
+            }
+        }
         val cat = try { ExerciseCategory.valueOf(category.trim().uppercase().replace(" ", "_")) } catch (e: Exception) { ExerciseCategory.CHEST }
         val track = try { TrackingType.valueOf(trackingType.trim()) } catch (e: Exception) { TrackingType.WEIGHT_REPS }
         val mech = try { Mechanics.valueOf(mechanics.trim()) } catch (e: Exception) { Mechanics.COMPOUND }
@@ -73,6 +94,7 @@ class ExerciseRepositoryImpl @Inject constructor(
             equipment = eq,
             category = cat,
             instructions = instructions,
+            equipmentLabel = equipment.takeIf { eq == EquipmentCategory.OTHER },
             trackingType = track,
             isFavorite = isFavorite,
             isRecentlyUsed = isRecentlyUsed,
@@ -91,6 +113,32 @@ class ExerciseRepositoryImpl @Inject constructor(
             isCustom = isCustom
         )
     }
+
+    private fun Exercise.toEntity() = ExerciseEntity(
+        id = id,
+        name = name,
+        primaryMuscleGroup = primaryMuscleGroup.name,
+        secondaryMuscles = secondaryMuscles.joinToString(",") { it.name },
+        equipment = equipmentLabel ?: equipment.name,
+        category = category.name,
+        instructions = instructions,
+        trackingType = trackingType.name,
+        isFavorite = isFavorite,
+        isRecentlyUsed = isRecentlyUsed,
+        aliases = aliases.joinToString(","),
+        primaryMuscles = primaryMuscles.joinToString(","),
+        mechanics = mechanics.name,
+        difficulty = difficulty.name,
+        isUnilateral = isUnilateral,
+        volumeMultiplier = volumeMultiplier,
+        supports1RM = supports1RM,
+        defaultRestSec = defaultRestSec,
+        howTo = howTo,
+        commonMistakes = commonMistakes,
+        breathingCue = breathingCue,
+        alternativeIds = alternativeIds.joinToString(","),
+        isCustom = isCustom
+    )
 
     private fun parseMuscleGroup(rawCategory: String, primaryMuscles: List<String>): MuscleGroup {
         val normalized = rawCategory.trim().uppercase().replace(" ", "_")
