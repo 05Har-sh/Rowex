@@ -29,7 +29,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.rowex"
+        applicationId = "me.harshpardeshi.rowex"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
