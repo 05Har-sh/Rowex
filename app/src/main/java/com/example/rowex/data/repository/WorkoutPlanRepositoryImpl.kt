@@ -17,15 +17,15 @@ class WorkoutPlanRepositoryImpl @Inject constructor(
 
     override fun getAllWorkoutPlans(): Flow<List<WorkoutPlan>> {
         return workoutPlanDao.getAllWorkoutPlans().map { planEntities ->
+            val exercisesByPlanId = workoutPlanDao.getAllTemplateExercises().groupBy { it.planId }
             planEntities.map { planEntity ->
-                val templateExercises = workoutPlanDao.getTemplateExercisesForPlan(planEntity.id)
                 WorkoutPlan(
                     id = planEntity.id,
                     name = planEntity.name,
                     description = planEntity.description,
                     isArchived = planEntity.isArchived,
                     createdAt = planEntity.createdAt,
-                    exercises = templateExercises.map { it.toDomain() }
+                    exercises = exercisesByPlanId[planEntity.id].orEmpty().map { it.toDomain() }
                 )
             }
         }

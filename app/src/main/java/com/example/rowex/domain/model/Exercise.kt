@@ -23,5 +23,6 @@ data class Exercise(
     val commonMistakes: String = "",
     val breathingCue: String = "",
     val alternativeIds: List<String> = emptyList(),
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val equipmentLabel: String? = null
 )

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,6 +76,8 @@ fun WorkoutPlansScreen(
     viewModel: WorkoutPlansViewModel,
     onStartEmptyWorkout: () -> Unit,
     onCreateNewPlan: () -> Unit,
+    onExploreExercises: () -> Unit,
+    onEditPlan: (String) -> Unit,
     onStartWorkoutFromPlan: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -172,7 +175,7 @@ fun WorkoutPlansScreen(
                         RoutineActionCardWithPainter(
                             title = "Explore Exercises",
                             painter = painterResource(id = R.drawable.ic_explore_exercises),
-                            onClick = onCreateNewPlan,
+                            onClick = onExploreExercises,
                             containerColor = Color(0xFFFFC699), // Apricot #FFC699
                             contentColor = Color(0xFF111111),
                             modifier = Modifier.weight(1f)
@@ -198,6 +201,7 @@ fun WorkoutPlansScreen(
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 viewModel.duplicatePlan(plan.id)
                             },
+                            onEdit = { onEditPlan(plan.id) },
                             onRequestDelete = {
                                 planToDelete = plan
                             }
@@ -363,6 +367,7 @@ private fun WorkoutPlanCard(
     plan: WorkoutPlan,
     onStart: () -> Unit,
     onDuplicate: () -> Unit,
+    onEdit: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
     GlassCard {
@@ -429,6 +434,16 @@ private fun WorkoutPlanCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit ${plan.name}",
+                        tint = RowexMuted
+                    )
+                }
                 TextButton(
                     onClick = onDuplicate,
                     contentPadding = PaddingValues(horizontal = 10.dp)

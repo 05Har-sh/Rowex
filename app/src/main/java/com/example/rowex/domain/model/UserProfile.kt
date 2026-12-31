@@ -8,6 +8,7 @@ data class UserProfile(
     val bio: String = "",
     val link: String = "",
     val topGoal: String = "",
+    val weeklyWorkoutGoal: Int = 4,
     val gender: String = "",
     val birthdayDay: Int = 0,
     val birthdayMonth: String = "",

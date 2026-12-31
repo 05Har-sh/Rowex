@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.rowex.data.local.entity.BodyMetricEntity
+import com.example.rowex.domain.model.BodyMetric
 import com.example.rowex.ui.progress.ExerciseProgressSummary
 import com.example.rowex.ui.theme.RowexNumericTextStyles
 import com.example.rowex.ui.theme.RowexThemeTokens
@@ -207,12 +207,12 @@ private fun LegendItem(color: Color, label: String) {
 }
 
 /**
- * Interactive Body Weight Trend Sparkline using recorded BodyMetricEntity points.
+ * Interactive Body Weight Trend Sparkline using recorded body metric points.
  * Requires >= 2 points to plot; never fabricates intermediate data.
  */
 @Composable
 fun BodyWeightTrendChart(
-    metrics: List<BodyMetricEntity>,
+    metrics: List<BodyMetric>,
     modifier: Modifier = Modifier
 ) {
     val chronological = remember(metrics) {

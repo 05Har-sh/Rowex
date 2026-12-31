@@ -1,6 +1,7 @@
 package com.example.rowex.data.local
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -104,7 +105,6 @@ abstract class AppDatabase : RoomDatabase() {
                     "rowex_database"
                 )
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                    .addCallback(AppDatabaseCallback(context.applicationContext, scope))
                     .build()
                 INSTANCE = instance
 
@@ -186,7 +186,7 @@ abstract class AppDatabase : RoomDatabase() {
                     dao.insertExercisesIgnore(entitiesToInsert)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("RowexDatabase", "Failed to seed the exercise catalog from assets", e)
             }
         }
 
@@ -200,17 +200,4 @@ abstract class AppDatabase : RoomDatabase() {
         }
     }
 
-    private class AppDatabaseCallback(
-        private val context: Context,
-        private val scope: CoroutineScope
-    ) : Callback() {
-        override fun onCreate(db: SupportSQLiteDatabase) {
-            super.onCreate(db)
-            INSTANCE?.let { database ->
-                scope.launch(Dispatchers.IO) {
-                    seedDatabaseFromAssets(context, database.exerciseDao())
-                }
-            }
-        }
-    }
 }

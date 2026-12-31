@@ -41,6 +41,9 @@ interface ExerciseDao {
     @Query("DELETE FROM exercises WHERE isCustom = 1")
     suspend fun deleteCustomExercises()
 
+    @Query("DELETE FROM exercises WHERE id = :exerciseId AND isCustom = 1")
+    suspend fun deleteCustomExercise(exerciseId: String)
+
     @Query("UPDATE exercises SET isFavorite = 0, isRecentlyUsed = 0")
     suspend fun resetExerciseUserFlags()
 }

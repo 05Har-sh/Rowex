@@ -15,16 +15,25 @@ import com.example.rowex.R
 import com.example.rowex.data.timer.WorkoutTimerManager
 import com.example.rowex.domain.model.WorkoutExercise
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.domain.repository.UserPreferencesRepository
 import com.example.rowex.domain.repository.WorkoutSessionRepository
+import com.example.rowex.ui.utils.kgToDisplayWeight
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 import javax.inject.Inject
+
+private data class RestTimerNotificationState(
+    val isRunning: Boolean,
+    val remainingSecs: Int
+)
 
 @AndroidEntryPoint
 class ActiveWorkoutService : Service() {
@@ -34,6 +43,9 @@ class ActiveWorkoutService : Service() {
 
     @Inject
     lateinit var timerManager: WorkoutTimerManager
+
+    @Inject
+    lateinit var userPreferencesRepository: UserPreferencesRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var notificationManager: NotificationManager
@@ -62,17 +74,19 @@ class ActiveWorkoutService : Service() {
     private fun startObservingSessionAndTimer() {
         serviceScope.launch {
             combine(
-                sessionRepository.getAllSessions(),
+                sessionRepository.observeActiveSession(),
                 timerManager.timerState
-            ) { sessions, timerState ->
-                val activeSession = sessions.firstOrNull { it.status.name == "IN_PROGRESS" }
-                activeSession to timerState
-            }.collect { (session, timerState) ->
+                    .map { RestTimerNotificationState(it.restRunning, it.restRemainingSecs) }
+                    .distinctUntilChanged(),
+                userPreferencesRepository.userProfile.map { it.weightUnit }.distinctUntilChanged()
+            ) { session, restTimerState, weightUnit ->
+                Triple(session, restTimerState, weightUnit)
+            }.collect { (session, restTimerState, weightUnit) ->
                 if (session == null) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
-                    val notification = buildWorkoutNotification(session, timerState)
+                    val notification = buildWorkoutNotification(session, restTimerState, weightUnit)
                     startForeground(NOTIFICATION_ID, notification)
                 }
             }
@@ -81,7 +95,8 @@ class ActiveWorkoutService : Service() {
 
     private fun buildWorkoutNotification(
         session: WorkoutSession,
-        timerState: com.example.rowex.data.timer.GlobalTimerState
+        restTimerState: RestTimerNotificationState,
+        weightUnit: String
     ): Notification {
         val contentIntent = PendingIntent.getActivity(
             this,
@@ -111,15 +126,24 @@ class ActiveWorkoutService : Service() {
 
         val activeExerciseName = activeExercise?.exerciseName ?: "General Exercise"
         val setNumberStr = activeSet?.let { "Set ${it.setNumber}" } ?: "Set 1"
-        val weightStr = activeSet?.weightKg?.let { if (it % 1.0 == 0.0) "${it.toInt()}kg" else "${it}kg" } ?: "0kg"
+        val displayUnit = if (weightUnit == "lbs") "lbs" else "kg"
+        val weightStr = activeSet?.weightKg?.let {
+            val displayWeight = kgToDisplayWeight(it, displayUnit)
+            val formattedWeight = if (displayWeight % 1.0 == 0.0) {
+                displayWeight.toInt().toString()
+            } else {
+                String.format(Locale.US, "%.1f", displayWeight)
+            }
+            "$formattedWeight $displayUnit"
+        } ?: "0 $displayUnit"
         val repsStr = activeSet?.reps?.let { "${it} reps" } ?: "0 reps"
 
         val title: String
         val contentText: String
 
-        if (timerState.restRunning && timerState.restRemainingSecs > 0) {
-            val mins = timerState.restRemainingSecs / 60
-            val secs = timerState.restRemainingSecs % 60
+        if (restTimerState.isRunning && restTimerState.remainingSecs > 0) {
+            val mins = restTimerState.remainingSecs / 60
+            val secs = restTimerState.remainingSecs % 60
             title = String.format(Locale.US, "Rest: %02d:%02d — %s", mins, secs, activeExerciseName)
             contentText = "$setNumberStr: $weightStr × $repsStr · Sets: $completedSets/$totalSets"
         } else {
@@ -139,7 +163,7 @@ class ActiveWorkoutService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
         // Add Rest Timer Action Buttons
-        if (timerState.restRunning && timerState.restRemainingSecs > 0) {
+        if (restTimerState.isRunning && restTimerState.remainingSecs > 0) {
             val minus15Intent = PendingIntent.getBroadcast(
                 this, 1, Intent(this, WorkoutNotificationReceiver::class.java).apply { action = WorkoutNotificationReceiver.ACTION_REST_MINUS_15 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

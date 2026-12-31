@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +87,7 @@ import com.example.rowex.ui.theme.RowexMuted
 import com.example.rowex.ui.theme.RowexOnAccent
 import com.example.rowex.ui.theme.RowexSurface
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -97,6 +99,7 @@ fun OnboardingScreen(
     val view = LocalView.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val restoreFailureTemplate = stringResource(R.string.onboarding_restore_failed)
 
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -106,9 +109,13 @@ fun OnboardingScreen(
                 try {
                     val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                     viewModel.restoreBackup(content, onOnboardingComplete)
-                    Toast.makeText(context, "Backup restored successfully!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.onboarding_backup_restored, Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Restore failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        String.format(Locale.getDefault(), restoreFailureTemplate, e.localizedMessage.orEmpty()),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -170,7 +177,7 @@ fun OnboardingScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.action_back),
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -178,7 +185,7 @@ fun OnboardingScreen(
                         }
 
                         Text(
-                            text = "Step $stepNumberDisplay of 9",
+                            text = stringResource(R.string.onboarding_step_progress, stepNumberDisplay),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = RowexMuted
@@ -192,7 +199,7 @@ fun OnboardingScreen(
                                 },
                                 modifier = Modifier.align(Alignment.CenterEnd)
                             ) {
-                                Text("Skip", color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.onboarding_skip), color = RowexMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -214,7 +221,7 @@ fun OnboardingScreen(
                 modifier = Modifier.weight(1f)
             ) { step ->
                 when (step) {
-                    0 -> Step1WelcomeScreen(
+                    0 -> OnboardingWelcomeScreen(
                         onGetStarted = {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             viewModel.nextStep(onOnboardingComplete)
@@ -320,134 +327,6 @@ private fun StepProgressBar(
 }
 
 @Composable
-private fun Step1WelcomeScreen(
-    onGetStarted: () -> Unit,
-    onRestoreBackup: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Spacer(Modifier.height(20.dp))
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(140.dp)
-                    .clip(CircleShape)
-                    .background(RowexSurface)
-                    .border(1.dp, Color(0x33D8FF9C), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "Rowex Icon",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(110.dp)
-                )
-            }
-
-            Text(
-                text = "ROWEX",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = RowexAccent,
-                letterSpacing = 1.sp
-            )
-
-            Text(
-                text = "Welcome to Rowex",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = "Log sets, time rest, and track your gym strength progress in seconds.",
-                fontSize = 15.sp,
-                color = RowexMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = RowexSurface,
-                border = BorderStroke(1.dp, RowexBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFD2FAEB)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = null,
-                            tint = Color(0xFF111111),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Text(
-                        text = "Works offline, your data stays on your phone.",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = onGetStarted,
-                colors = ButtonDefaults.buttonColors(containerColor = RowexAccent, contentColor = RowexOnAccent),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
-            }
-
-            Button(
-                onClick = onRestoreBackup,
-                colors = ButtonDefaults.buttonColors(containerColor = RowexSurface, contentColor = Color.White),
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, RowexBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Text("Restore from backup", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
 private fun Step2AboutYouScreen(
     state: OnboardingUiState,
     onNameChange: (String) -> Unit,
@@ -475,7 +354,7 @@ private fun Step2AboutYouScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Only units are required—everything else is optional.",
+                    text = stringResource(R.string.onboarding_only_units_required),
                     fontSize = 14.sp,
                     color = RowexMuted
                 )
@@ -489,13 +368,13 @@ private fun Step2AboutYouScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("What should we call you?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Optional", color = RowexMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.onboarding_name_question), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.onboarding_optional), color = RowexMuted, fontSize = 12.sp)
                 }
                 OutlinedTextField(
                     value = state.nameText,
                     onValueChange = onNameChange,
-                    placeholder = { Text("Alex", color = RowexMuted) },
+                    placeholder = { Text(stringResource(R.string.onboarding_name_example), color = RowexMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = RowexSurface,
@@ -526,8 +405,8 @@ private fun Step2AboutYouScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Units", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Used for all logging", color = RowexMuted, fontSize = 13.sp)
+                        Text(stringResource(R.string.onboarding_units), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.onboarding_units_summary), color = RowexMuted, fontSize = 13.sp)
                     }
 
                     Row(
@@ -547,7 +426,7 @@ private fun Step2AboutYouScreen(
                                 .clickable { onUnitsChange("metric") },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("kg / cm", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isMetric) RowexOnAccent else Color.White)
+                            Text(stringResource(R.string.onboarding_metric_units), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isMetric) RowexOnAccent else Color.White)
                         }
                         Spacer(Modifier.width(4.dp))
                         Box(
@@ -559,7 +438,7 @@ private fun Step2AboutYouScreen(
                                 .clickable { onUnitsChange("imperial") },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("lb / in", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (!isMetric) RowexOnAccent else Color.White)
+                            Text(stringResource(R.string.onboarding_imperial_units), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (!isMetric) RowexOnAccent else Color.White)
                         }
                     }
                 }
@@ -573,13 +452,13 @@ private fun Step2AboutYouScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Age", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Optional · age-suited defaults", color = RowexMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.onboarding_age), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.onboarding_age_optional), color = RowexMuted, fontSize = 12.sp)
                 }
                 OutlinedTextField(
                     value = state.ageText,
                     onValueChange = onAgeChange,
-                    placeholder = { Text("26", color = RowexMuted) },
+                    placeholder = { Text(stringResource(R.string.onboarding_age_example), color = RowexMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -603,14 +482,18 @@ private fun Step2AboutYouScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Sex", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Optional · strength standards", color = RowexMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.onboarding_sex), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.onboarding_sex_optional), color = RowexMuted, fontSize = 12.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("Male", "Female", "Prefer not").forEach { option ->
+                    listOf(
+                        "Male" to R.string.onboarding_male,
+                        "Female" to R.string.onboarding_female,
+                        "Prefer not" to R.string.onboarding_prefer_not
+                    ).forEach { (option, labelResource) ->
                         val isSelected = state.sex == option
                         Box(
                             modifier = Modifier
@@ -623,7 +506,7 @@ private fun Step2AboutYouScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = option,
+                                text = stringResource(labelResource),
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) Color.White else RowexMuted
@@ -1401,8 +1284,8 @@ private fun Step7RemindersScreen(
                         }
 
                         Column {
-                            Text("Workout reminders", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("Local phone notifications", color = RowexMuted, fontSize = 13.sp)
+                            Text(stringResource(R.string.onboarding_workout_reminders), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(stringResource(R.string.onboarding_local_notifications), color = RowexMuted, fontSize = 13.sp)
                         }
                     }
 
@@ -1414,7 +1297,7 @@ private fun Step7RemindersScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Reminder days",
+                    text = stringResource(R.string.onboarding_reminder_days),
                     color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -1615,9 +1498,9 @@ private fun Step8AllSetScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Goal", fontSize = 12.sp, color = Color(0xFF555555), fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.onboarding_goal_summary), fontSize = 12.sp, color = Color(0xFF555555), fontWeight = FontWeight.Medium)
                         Text(
-                            text = state.topGoal.ifBlank { "Build muscle" },
+                            text = state.topGoal.ifBlank { stringResource(R.string.goal_build_muscle) },
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF111111)
@@ -1636,9 +1519,9 @@ private fun Step8AllSetScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Experience", fontSize = 12.sp, color = Color(0xFF555555), fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.onboarding_experience_summary), fontSize = 12.sp, color = Color(0xFF555555), fontWeight = FontWeight.Medium)
                         Text(
-                            text = state.experienceLevel.ifBlank { "Intermediate" },
+                            text = state.experienceLevel.ifBlank { stringResource(R.string.onboarding_experience_intermediate) },
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF111111)
@@ -1661,7 +1544,7 @@ private fun Step8AllSetScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Selected plan", fontSize = 12.sp, color = Color(0xFF666666), fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.onboarding_selected_plan_summary), fontSize = 12.sp, color = Color(0xFF666666), fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = state.selectedPlan,
@@ -1678,7 +1561,7 @@ private fun Step8AllSetScreen(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "${state.daysPerWeek} days/wk",
+                            text = stringResource(R.string.onboarding_days_per_week, state.daysPerWeek),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -1702,29 +1585,50 @@ private fun Step8AllSetScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Session & gear", fontSize = 13.sp, color = RowexMuted)
-                        Text("${state.sessionDuration} · ${state.trainLocation}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.onboarding_session_gear), fontSize = 13.sp, color = RowexMuted)
+                        Text(
+                            stringResource(R.string.onboarding_session_gear_value, state.sessionDuration, state.trainLocation),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Safety", fontSize = 13.sp, color = RowexMuted)
-                        Text("No restrictions", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.onboarding_safety), fontSize = 13.sp, color = RowexMuted)
+                        Text(stringResource(R.string.onboarding_no_restrictions), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Units", fontSize = 13.sp, color = RowexMuted)
-                        Text(if (state.unitsMode == "imperial") "lb / in" else "kg / cm", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.onboarding_units), fontSize = 13.sp, color = RowexMuted)
+                        Text(
+                            stringResource(
+                                if (state.unitsMode == "imperial") {
+                                    R.string.onboarding_imperial_units
+                                } else {
+                                    R.string.onboarding_metric_units
+                                }
+                            ),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Reminders", fontSize = 13.sp, color = RowexMuted)
-                        Text("$formattedDays · ${state.reminderTime}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.onboarding_reminders), fontSize = 13.sp, color = RowexMuted)
+                        Text(
+                            stringResource(R.string.onboarding_reminder_summary, formattedDays, state.reminderTime),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -1741,7 +1645,7 @@ private fun Step8AllSetScreen(
         ) {
             Icon(Icons.Default.PlayArrow, contentDescription = null, tint = RowexOnAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Start first workout", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
+            Text(stringResource(R.string.onboarding_start_workout), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RowexOnAccent)
         }
     }
 }

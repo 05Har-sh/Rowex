@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.rowex.domain.model.UserProfile
 import com.example.rowex.domain.model.WorkoutPlan
 import com.example.rowex.domain.model.WorkoutSession
+import com.example.rowex.domain.model.calculateSetVolumeKg
 import com.example.rowex.domain.repository.UserPreferencesRepository
 import com.example.rowex.domain.repository.WorkoutPlanRepository
 import com.example.rowex.domain.repository.WorkoutSessionRepository
@@ -34,7 +35,7 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     planRepository: WorkoutPlanRepository,
     private val sessionRepository: WorkoutSessionRepository,
-    userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -56,8 +57,7 @@ class HomeViewModel @Inject constructor(
 
         val thisWeekVolume = thisWeekSessions.sumOf { s ->
             s.exercises.sumOf { ex ->
-                val mult = ex.volumeMultiplier.coerceAtLeast(1)
-                ex.sets.filter { it.isCompleted }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) * mult }
+                ex.sets.sumOf { set -> calculateSetVolumeKg(ex, set) }
             }
         }
 
@@ -116,6 +116,12 @@ class HomeViewModel @Inject constructor(
     fun deleteSession(sessionId: String) {
         viewModelScope.launch {
             sessionRepository.deleteSession(sessionId)
+        }
+    }
+
+    fun updateWeeklyWorkoutGoal(goal: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateWeeklyWorkoutGoal(goal.coerceIn(1, 7))
         }
     }
 }

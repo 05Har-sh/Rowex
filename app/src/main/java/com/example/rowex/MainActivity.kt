@@ -9,12 +9,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.example.rowex.domain.model.UserProfile
+import com.example.rowex.domain.repository.UserPreferencesRepository
 import com.example.rowex.ui.navigation.RowexNavHost
 import com.example.rowex.ui.theme.RowexTheme
+import com.example.rowex.ui.theme.shouldUseDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var userPreferencesRepository: UserPreferencesRepository
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -31,7 +41,9 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            RowexTheme {
+            val profile by userPreferencesRepository.userProfile.collectAsState(initial = UserProfile())
+            val darkTheme = shouldUseDarkTheme(profile.themeMode, isSystemInDarkTheme())
+            RowexTheme(darkTheme = darkTheme) {
                 RowexNavHost()
             }
         }

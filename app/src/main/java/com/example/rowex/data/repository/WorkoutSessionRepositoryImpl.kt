@@ -8,6 +8,7 @@ import com.example.rowex.data.local.entity.WorkoutSetEntity
 import com.example.rowex.domain.model.*
 import com.example.rowex.domain.repository.WorkoutSessionRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
@@ -19,9 +20,22 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
 
     override fun getAllSessions(): Flow<List<WorkoutSession>> {
         return sessionDao.getAllSessions().map { sessionEntities ->
+            val exerciseEntitiesBySessionId = sessionDao.getAllWorkoutExercises().groupBy { it.sessionId }
+            val setEntitiesByExerciseId = sessionDao.getAllWorkoutSets().groupBy { it.workoutExerciseId }
+            val exerciseCatalog = exerciseDao.getAllExercises().first().associateBy { it.id }
             sessionEntities.map { sessionEntity ->
-                getSessionWithExercises(sessionEntity)
+                sessionEntity.toDomain(
+                    exerciseEntities = exerciseEntitiesBySessionId[sessionEntity.id].orEmpty(),
+                    setEntitiesByExerciseId = setEntitiesByExerciseId,
+                    exerciseCatalog = exerciseCatalog
+                )
             }
+        }
+    }
+
+    override fun observeActiveSession(): Flow<WorkoutSession?> {
+        return sessionDao.observeActiveSession().map { sessionEntity ->
+            sessionEntity?.let { getSessionWithExercises(it) }
         }
     }
 
@@ -52,6 +66,44 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
 
         exercises.forEachIndexed { exIndex, exercise ->
             insertWorkoutExercise(sessionId, exercise, exIndex)
+        }
+        return sessionId
+    }
+
+    override suspend fun restoreSession(session: WorkoutSession): String {
+        val sessionId = session.id.ifBlank { UUID.randomUUID().toString() }
+        val sessionEntity = WorkoutSessionEntity(
+            id = sessionId,
+            name = session.name,
+            templateId = session.templateId,
+            startTimeEpochMs = session.startTimeEpochMs,
+            endTimeEpochMs = session.endTimeEpochMs,
+            status = session.status.name,
+            notes = session.notes
+        )
+        sessionDao.insertSession(sessionEntity)
+
+        session.exercises.forEachIndexed { exIndex, exercise ->
+            val workoutExerciseId = exercise.id.ifBlank { UUID.randomUUID().toString() }
+            sessionDao.insertExercise(
+                WorkoutExerciseEntity(
+                    id = workoutExerciseId,
+                    sessionId = sessionId,
+                    exerciseId = exercise.exerciseId,
+                    exerciseNameSnapshot = exercise.exerciseName,
+                    primaryMuscleGroup = exercise.primaryMuscleGroup.name,
+                    trackingType = exercise.trackingType.name,
+                    orderIndex = exercise.orderIndex.takeIf { it >= 0 } ?: exIndex,
+                    notes = exercise.notes
+                )
+            )
+            val sets = exercise.sets.map { set ->
+                set.copy(id = set.id.ifBlank { UUID.randomUUID().toString() })
+                    .toEntity(workoutExerciseIdOverride = workoutExerciseId)
+            }
+            if (sets.isNotEmpty()) {
+                sessionDao.insertSets(sets)
+            }
         }
         return sessionId
     }
@@ -146,9 +198,22 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
 
     private suspend fun getSessionWithExercises(sessionEntity: WorkoutSessionEntity): WorkoutSession {
         val exerciseEntities = sessionDao.getExercisesForSession(sessionEntity.id)
+        val setEntitiesByExerciseId = if (exerciseEntities.isEmpty()) {
+            emptyMap()
+        } else {
+            sessionDao.getSetsForExercises(exerciseEntities.map { it.id })
+                .groupBy { it.workoutExerciseId }
+        }
+        val exerciseCatalog = exerciseDao.getAllExercises().first().associateBy { it.id }
+        return sessionEntity.toDomain(exerciseEntities, setEntitiesByExerciseId, exerciseCatalog)
+    }
+
+    private fun WorkoutSessionEntity.toDomain(
+        exerciseEntities: List<WorkoutExerciseEntity>,
+        setEntitiesByExerciseId: Map<String, List<WorkoutSetEntity>>,
+        exerciseCatalog: Map<String, com.example.rowex.data.local.entity.ExerciseEntity>
+    ): WorkoutSession {
         val workoutExercises = exerciseEntities.map { exEntity ->
-            val setEntities = sessionDao.getSetsForExercise(exEntity.id)
-            val catalogExercise = exerciseDao.getExerciseById(exEntity.exerciseId)
             WorkoutExercise(
                 id = exEntity.id,
                 sessionId = exEntity.sessionId,
@@ -164,28 +229,28 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
                 } catch (e: Exception) {
                     TrackingType.WEIGHT_REPS
                 },
-                volumeMultiplier = catalogExercise?.volumeMultiplier ?: 1,
+                volumeMultiplier = exerciseCatalog[exEntity.exerciseId]?.volumeMultiplier ?: 1,
                 orderIndex = exEntity.orderIndex,
                 notes = exEntity.notes,
-                sets = setEntities.map { it.toDomain() }
+                sets = setEntitiesByExerciseId[exEntity.id].orEmpty().map { it.toDomain() }
             )
         }
 
         val statusEnum = try {
-            SessionStatus.valueOf(sessionEntity.status)
+            SessionStatus.valueOf(status)
         } catch (e: Exception) {
             SessionStatus.IN_PROGRESS
         }
 
         return WorkoutSession(
-            id = sessionEntity.id,
-            name = sessionEntity.name,
-            templateId = sessionEntity.templateId,
-            startTimeEpochMs = sessionEntity.startTimeEpochMs,
-            endTimeEpochMs = sessionEntity.endTimeEpochMs,
+            id = id,
+            name = name,
+            templateId = templateId,
+            startTimeEpochMs = startTimeEpochMs,
+            endTimeEpochMs = endTimeEpochMs,
             status = statusEnum,
             exercises = workoutExercises,
-            notes = sessionEntity.notes
+            notes = notes
         )
     }
 
